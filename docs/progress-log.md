@@ -1,0 +1,144 @@
+# Bechedaw.com — Progress Log
+
+> Working log of completed work, verification results, decisions, environment notes, and known limitations.
+> Most recent entries at the top. Documentation files are the source of truth for locked requirements; if code and docs disagree, the discrepancy is recorded below rather than silently resolved.
+
+---
+
+## 2026-12-20 — Milestone M1: Identity, RBAC & Shell
+
+**Status:** Implemented and verified with static checks + automated unit/route tests.
+**Not yet verified:** live end-to-end flows against a running MongoDB and live contact email delivery (see [Verification](#verification) and [Limitations](#known-limitations--follow-ups)).
+
+### Scope delivered
+
+| Area | Server (`bechedaw-server`) | Client (`bechedaw-client`) |
+| :--- | :--- | :--- |
+| Authentication | Better Auth 1.7.31 with email/password + JWT plugin (`EdDSA`/Ed25519, 1h JWTs, remote JWKS) mounted at `/api/auth/*` **before** `express.json()` | `authClient` (`better-auth/react` + `inferAdditionalFields`) for register, login, logout, session |
+| JWT + RBAC | `jose` verification (remote JWKS, issuer + audience + alg checks, ObjectId `sub`), `loadActiveUser` live MongoDB lookup on every protected request, `requireRole`, `requireApprovedSeller` | Route guards (`RequireAuth`) using `useSession` + live `GET /api/v1/users/me`; redirects to `/login?redirect=…`, `/unauthorized`, or `/dashboard/seller/status` |
+| Users | `GET /api/v1/users/me`, `PATCH /api/v1/users/me` (strict schema rejects `role`, `sellerStatus`, `isBanned`, `isSuspended`; business fields sellers-only) | `/dashboard/user/profile`, `/dashboard/seller/profile`, `/dashboard/admin/profile` with RHF + zod forms |
+| Wishlist | `GET /api/v1/users/me/wishlist` (paginated, visible listings only), `POST/DELETE /api/v1/users/me/wishlist/:listingId` (`$addToSet`/`$pull`) | Typed API helpers (`src/services/users.ts`); wishlist UI deferred to M4 per roadmap |
+| Contact | `POST /api/v1/contact` via Resend, rate-limited (5 / 15 min / IP), `503 EMAIL_NOT_CONFIGURED` when `RESEND_API_KEY` is absent | `/contact` page + validated form with success/error toasts |
+| Shell & public pages | — | Navbar (FR-001), Footer (FR-002, UI-only newsletter per FR-006), `/`, `/about`, `/terms`, `/contact`, placeholder `/browse` & `/categories`, `not-found.tsx`, `error.tsx`, `/unauthorized` |
+| Dashboards | — | Base shells for `/dashboard`, `/dashboard/{user,seller,admin}`, plus placeholder My Orders, My Listings, seller status page; admin governance deferred to M7 |
+
+### Key implementation details
+
+**Server**
+- `src/auth/betterAuth.ts` builds the Better Auth instance against the shared `user` collection (`COLLECTIONS.USERS = "user"`).
+  - `role` is the only self-registrable custom field; `hooks.before` on `/sign-up/email` rejects any role other than `user`/`seller` with `422 DISALLOWED_ROLE` (so `admin` can never self-register) and validates name/password.
+  - `databaseHooks.user.create.before` forces `sellerStatus: "pending"` for sellers, `null` for buyers, sets defaults (`isBanned`, `isSuspended`, ratings) and `wishlist: []`.
+  - Sign-in hook on `/sign-in/email` checks `isBanned` live and returns `403 ACCOUNT_BANNED`.
+  - JWT claims: `sub` = Better Auth user id (Mongo `_id` hex), `role`, `sellerStatus`; issuer and audience both `env.BACKEND_URL`; algorithm `EdDSA`; expiration `1h`.
+  - Rate limits: global 100 req / 10s, `/sign-in/email` and `/sign-up/email` 5 req / 10s.
+  - Cookies: `httpOnly`, `sameSite: "lax"`, `secure` only in production. Session lifetime 7 days with 1-day rolling refresh.
+- `src/middleware/verifyJwt.ts` verifies tokens with `createRemoteJWKSet(new URL("/api/auth/jwks", env.BACKEND_URL))` and `jwtVerify` (issuer, audience, `EdDSA` only, 24-hex ObjectId `sub`). `createTokenVerifier` is injectable for tests.
+- `src/middleware/auth.ts`: `verifyTokenSubject` + `loadActiveUser` (loads live user on every protected request; rejects missing/banned accounts; attaches `req.user` with live `role`, `sellerStatus`, `isSuspended`).
+- `src/middleware/rbac.ts`: `requireRole(...)` → `403 FORBIDDEN`; `requireApprovedSeller` → `403 SELLER_NOT_APPROVED` / `403 SELLER_SUSPENDED`.
+- `src/middleware/validate.ts`: validates `params`/`query`/`body` with zod and replaces them via `Object.defineProperty` (Express 5 makes `req.query` a getter).
+- `src/modules/users/*`: repository/service/controller/routes. Wishlist list filters `approvalStatus: "approved"`, `status: "active"`, `isDeleted: false`; wishlist add validates the listing exists and is not deleted; removal is idempotent; pagination `page ≥ 1`, `limit ≤ 50`, default 12.
+- `src/modules/contact/*`: strict zod schema, Resend dispatch with `replyTo` set to visitor email, maps provider failures to `502 EMAIL_SEND_FAILED`, missing key to `503 EMAIL_NOT_CONFIGURED`.
+- `src/app.ts`: `trust proxy` set to 1 (needed for correct client IPs behind a proxy / rate limiting), helmet, CORS for `env.FRONTEND_URL` with credentials, Better Auth mounted before JSON/urlencoded parsers, `/health`, `/api/v1/users`, `/api/v1/contact`.
+- `src/config/env.ts`: added `MONGODB_TRANSACTIONS` (`"true" | "false"`, default `"true"` → boolean) for local standalone MongoDB setups.
+
+**Client**
+- `src/lib/auth-client.ts`: `createAuthClient({ baseURL: NEXT_PUBLIC_API_URL })` (Better Auth appends `/api/auth`), typed session user fields via `inferAdditionalFields`.
+- `src/lib/api.ts`: `apiFetch` fetches `GET /api/auth/token` with credentials, caches the JWT in memory until 30s before `exp`, attaches `Authorization: Bearer …`, and retries once on `401` after clearing the cache. Parses the standard `{ success, data, meta }` / `{ success: false, error }` envelopes into typed results or `ApiClientError`.
+- `src/components/auth/RequireAuth.tsx`: checks session first, then fetches live profile from `GET /api/v1/users/me`; enforces allowed roles and approved-seller status against the **live** profile, not JWT claims. Exposes `useAuthProfile()` context so guarded pages do not refetch `/users/me`.
+- Forms use React Hook Form + `@hookform/resolvers/zod` + zod v4 schemas (`src/schemas/*`), mirroring server rules client-side; server remains authoritative.
+- Register form supports Buy/Sell intent (`role: "user" | "seller"`), optional profile image URL, and shows a pending-approval notice for sellers.
+- Login/Register honor a safe relative `?redirect=` target (`sanitizeRedirect` rejects external/`//` URLs).
+- Navbar has role-aware avatar dropdown, seller-only "My Listings", "My Orders" for buyers/sellers, mobile hamburger menu with search, and keyboard/outside-click dismissal.
+- Footer newsletter is UI-only with toast feedback (FR-006); social links include the new X logo (inline SVG) plus Facebook/Instagram.
+- Root `error.tsx` uses the Next 16.5 `{ error, retry }` signature; `not-found.tsx` provides return-home/browse actions.
+
+### Technical decisions recorded
+
+1. **Live user check on every protected request** (approved plan): bans, suspensions, role changes, and seller approval changes take effect immediately, regardless of JWT lifetime (`1h`).
+2. **JWT `sub` = Better Auth user `id` = Mongo `_id` hex string**, repositories convert with `new ObjectId(userId)`.
+3. **JWT plugin algorithm `EdDSA`** (Ed25519) with issuer/audience set to `env.BACKEND_URL`; client verifies through remote JWKS so key rotation is automatic.
+4. **Wishlist stored on the `user` document as `ObjectId[]`**, managed only via server code (not an input field in Better Auth). List responses only include publicly visible listings, ordered newest-added first.
+5. **`MONGODB_TRANSACTIONS` env flag** (default `true`) added because Better Auth uses Mongo transactions and local standalone MongoDB does not support them.
+6. **Role/sellerStatus immutable through `PATCH /users/me`**: zod `strictObject` rejects unknown keys (`role`, `sellerStatus`, `isBanned`, `isSuspended` → `400 VALIDATION_ERROR`). Business fields (`businessName`, `businessDescription`) are only editable by sellers; non-sellers get `403 FORBIDDEN`.
+7. **Admin creation is out-of-band** in M1 (no admin self-registration, admin governance endpoints deferred to M7 per approved plan). To test admin access, promote an existing registered user's `role` to `"admin"` directly in MongoDB.
+8. **Contact endpoint uses `SUPPORT_EMAIL` / `EMAIL_FROM`** from env; Resend API key is read lazily per request, so the server boots without it and returns `503 EMAIL_NOT_CONFIGURED` from the endpoint when unconfigured.
+9. **Placeholders for later-milestone routes**: `/browse`, `/categories`, `/dashboard/user/orders`, `/dashboard/seller/listings` exist so navigation never dead-ends; each clearly states its milestone.
+
+### Files changed / added
+
+**Server (`F:\assignment\bechedaw\bechedaw-server`)**
+- Modified: `.env.example`, `package.json` (`typecheck` now uses `tsconfig.test.json`), `src/app.ts`, `src/config/env.ts`, `src/server.ts`
+- Added: `src/auth/betterAuth.ts`, `src/types/auth.ts`, `src/types/express.d.ts`, `src/middleware/auth.ts`, `src/middleware/rbac.ts`, `src/middleware/validate.ts`, `src/middleware/verifyJwt.ts`, `src/middleware/rateLimiter.ts`, `src/modules/users/{types,validation,repository,service,controller,routes}.ts`, `src/modules/contact/{validation,service,controller,routes}.ts`, `vitest.config.ts`, `tsconfig.test.json`, `tests/{health,validate,verifyJwt,rbac,auth}.test.ts`
+- Not modified: `src/config/indexes.ts` (already had the `user` collection and indexes), `src/middleware/errorHandler.ts`, `src/utils/*`, `src/shared/constants/index.ts`
+
+**Client (`F:\assignment\bechedaw\bechedaw-client`)**
+- Modified: `.gitignore` (`!.env.example`), `src/app/globals.css`, `src/app/layout.tsx`, removed `src/app/page.tsx` (replaced by `src/app/(public)/page.tsx`). `AGENTS.md` was updated by the Next.js tooling block injected by `next build`/`next dev`; left in place as instructed by the tooling.
+- Added:
+  - `src/lib/{auth-client,api,utils}.ts`, `src/types/index.ts`, `src/services/{users,contact}.ts`, `src/hooks/use-profile.ts`, `src/schemas/{auth,profile,contact}.ts`
+  - `src/components/ui/{button,input,textarea,field,logo,loading-panel}.tsx`
+  - `src/components/layout/{Navbar,Footer,NewsletterForm}.tsx`
+  - `src/components/auth/{RequireAuth,LoginForm,RegisterForm}.tsx`
+  - `src/components/contact/ContactForm.tsx`, `src/components/profile/ProfileForm.tsx`, `src/components/dashboard/DashboardHeader.tsx`
+  - `src/app/(public)/{layout.tsx,page.tsx,about/page.tsx,terms/page.tsx,contact/page.tsx,unauthorized/page.tsx,browse/page.tsx,categories/page.tsx}`
+  - `src/app/(auth)/{layout.tsx,login/page.tsx,register/page.tsx}`
+  - `src/app/dashboard/{layout.tsx,page.tsx,user/page.tsx,user/profile/page.tsx,user/orders/page.tsx,seller/page.tsx,seller/profile/page.tsx,seller/listings/page.tsx,seller/status/page.tsx,admin/page.tsx,admin/profile/page.tsx}`
+  - `src/app/{not-found,error}.tsx`
+
+### Verification
+
+| Check | Command | Result |
+| :--- | :--- | :--- |
+| Server typecheck | `npm run typecheck` (in `bechedaw-server`) | ✅ pass (covers `src` + `tests`) |
+| Server build | `npm run build` | ✅ pass |
+| Server tests | `npm test` | ✅ 5 files, 31 tests passed (`health`, `validate`, `verifyJwt`, `rbac`, `auth`) |
+| Client typecheck | `npx tsc --noEmit` | ✅ pass |
+| Client lint | `npm run lint` | ✅ 0 errors, 0 warnings |
+| Client production build | `npm run build` | ✅ 22 routes compiled/prerendered |
+
+Automated coverage includes: health envelope; 404 envelope; Better Auth route mount before JSON parsing (path preserved as `/api/auth/sign-in/email`); zod body/query validation + envelope; strict profile update rejection of privileged fields; contact input normalization; EdDSA JWT valid/expired/wrong-issuer/wrong-audience/tampered/non-ObjectId-subject cases; `verifyJwt` missing/malformed token; RBAC role + approved-seller matrix; Better Auth sign-up guard for `admin`/unknown role/weak password/missing name (before DB access) and banned sign-in (`403 ACCOUNT_BANNED`).
+
+**Not yet executed (needs local MongoDB / real credentials):** live browser flows, real MongoDB writes, real email delivery, and interaction between Better Auth's MongoDB adapter and the shared `user` collection (`wishlist` field, `sellerStatus` persistence, `/api/auth/token` issuance, `/api/v1/users/me/wishlist` round-trip).
+
+### Environment & test instructions
+
+1. **Server env** — copy `bechedaw-server/.env.example` to `.env` and set at minimum:
+   - `MONGODB_URI` (Atlas or local replica set), `MONGODB_DB_NAME`, `BETTER_AUTH_SECRET` (≥16 chars; use a 32-byte random value)
+   - `FRONTEND_URL=http://localhost:3000`, `BACKEND_URL=http://localhost:5000`
+   - If using standalone local MongoDB (no replica set): `MONGODB_TRANSACTIONS=false`
+   - Optional for contact email: `RESEND_API_KEY`; note Resend test mode requires a verified sender/recipient (e.g. `onboarding@resend.dev`)
+2. **Client env** — `bechedaw-client/.env` should contain `NEXT_PUBLIC_API_URL=http://localhost:5000` and `NEXT_PUBLIC_APP_URL=http://localhost:3000` (defaults in code match these for local dev).
+3. Start server: `npm run dev` in `bechedaw-server` (or `npm run build && npm start` after build); start client: `npm run dev` in `bechedaw-client`.
+4. **API smoke checks (PowerShell / curl):**
+   - `GET http://localhost:5000/health` → `200`.
+   - `POST http://localhost:5000/api/auth/sign-up/email` with JSON `{ "name": "Buyer One", "email": "buyer@example.com", "password": "Password123", "role": "user" }` and `-c cookies.txt` / `-H "Origin: http://localhost:3000"` → session cookie set. Repeating with `role: "admin"` → `422 DISALLOWED_ROLE`.
+   - `POST http://localhost:5000/api/auth/sign-in/email` with the same credentials (cookie jar) → `200`.
+   - `GET http://localhost:5000/api/auth/token` with the cookie jar → `{ "token": "…" }`.
+   - `GET http://localhost:5000/api/v1/users/me` with `Authorization: Bearer <token>` → profile envelope. Call with no/invalid token → `401 UNAUTHORIZED`.
+   - `PATCH http://localhost:5000/api/v1/users/me` with `{ "role": "admin" }` → `400 VALIDATION_ERROR`; with `{ "name": "New Name" }` → `200`.
+   - `POST http://localhost:5000/api/v1/contact` with `{ "name": "Visitor", "email": "visitor@example.com", "subject": "Hello there", "message": "I have a question about the marketplace." }` → `200 { data: { sent: true } }` when Resend is configured, otherwise `503 EMAIL_NOT_CONFIGURED`. Repeat 6+ times → `429 RATE_LIMITED`.
+   - Register a `seller` (`role: "seller"`) → `/users/me` shows `sellerStatus: "pending"`, `role: "seller"`.
+5. **Browser checks:**
+   - Register as Buy → lands on `/dashboard/user`; hard-refresh keeps session; open avatar menu → Dashboard / My Orders / Profile Settings / Logout; edit profile on `/dashboard/user/profile`.
+   - Register as Sell → lands on `/dashboard/seller/status` showing pending notice; visiting `/dashboard/seller` redirects back to `/dashboard/seller/status`; visiting `/dashboard/admin` redirects to `/unauthorized`.
+   - Logged out, open `/dashboard/user` → redirected to `/login?redirect=%2Fdashboard%2Fuser`; sign in → returns to that page.
+   - Promote the seller user in MongoDB (`role: "seller"`, `sellerStatus: "approved"`) → reloading `/dashboard/seller` now loads the seller dashboard without re-login.
+   - Promote another account to `role: "admin"` in MongoDB → `/dashboard/admin` loads; `/dashboard/seller` redirects to `/unauthorized`.
+   - Set `isBanned: true` on a logged-in user in MongoDB → next protected request fails with `403 ACCOUNT_BANNED` and the client signs out; signing in again returns `403 ACCOUNT_BANNED` with the error banner.
+   - Submit Contact form (valid → success toast; invalid → inline field errors); test mobile navbar hamburger + newsletter form at ~375px.
+6. Automated re-run: server `npm run typecheck && npm test && npm run build`; client `npm run lint && npx tsc --noEmit && npm run build`.
+
+### Known limitations & follow-ups
+
+- **Not live-verified yet:** no MongoDB instance or server `.env` was available in this environment, and no `RESEND_API_KEY` was provided. The automated tests cover middleware, validation, RBAC, JWT cryptography, and Better Auth request guards without a database; DB-backed endpoints and browser flows must be smoke-tested as above when credentials/MongoDB are available.
+- **Documentation discrepancies found:**
+  - `AGENTS.md` references `docs/10-progress-log.md` and `docs/09-technical-decisions.md`, which do not exist; this `docs/progress-log.md` is the actual file and records decisions inline.
+  - `docs/api_specification.md` states sign-up returns `201` and duplicate email returns `409`; Better Auth 1.7.31 returns `200` on success and `422` (`USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL`) for duplicates. The client maps this code to a friendly "account already exists" message. This behavior was observed from the installed Better Auth source, not yet from a live database run.
+  - API spec lists admin user-management endpoints; per the approved M1 plan these are deferred to M7 (no admin routes are mounted in M1).
+  - Roadmap places Wishlist in M4; per the approved M1 plan the wishlist **API** is implemented now, while wishlist UI remains M4.
+- **Client `.env` observation:** the local (gitignored) `bechedaw-client/.env` currently contains server-side keys (`MONGODB_URI`, `BETTER_AUTH_SECRET`) and no `NEXT_PUBLIC_*` values. It was left untouched. Client falls back to `http://localhost:5000`/`http://localhost:3000`; recommended to replace that `.env` with the values in `.env.example` and keep server secrets only in `bechedaw-server/.env`.
+- **Production cookies/CORS:** localhost:3000 → localhost:5000 is same-site so `SameSite=Lax` works. In production, deploy frontend and API on the same parent domain (e.g. `app.example.com` + `api.example.com`) with HTTPS, or switch to `SameSite=None; Secure`. `trust proxy` is enabled for proxied deployments.
+- **Profile updates cannot clear optional fields** (phone, address, profile image) to empty because the server schema rejects empty strings; M1 only sends non-empty changes.
+- **Pending/rejected sellers** are redirected away from `/dashboard/seller/profile` to `/dashboard/seller/status`; they can still edit personal details at `/dashboard/user/profile`.
+- **Deferred by design:** Google OAuth (FR-009 optional), email verification / forgot-password flows (not in brief/API spec), notification bell (M7), seller application workflow (M2), categories/listings/home sections (M2–M4), checkout/orders (M5), delivery/escrow/reviews (M6), admin governance (M7), AI/analytics (M8).
+- **Placeholder social links** in the footer (`x.com/bechedaw`, Facebook, Instagram) are placeholders to be replaced with real accounts before launch.
+- No git commits were created for this work.
