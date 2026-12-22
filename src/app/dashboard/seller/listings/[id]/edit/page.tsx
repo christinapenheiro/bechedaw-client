@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Pencil, RefreshCw } from "lucide-react";
 import { RequireAuth } from "@/components/auth/RequireAuth";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
@@ -17,9 +17,13 @@ const SELLER_ROLES: Role[] = ["seller"];
 
 export default function EditListingPage() {
   return (
-    <RequireAuth roles={SELLER_ROLES} requireApprovedSeller>
-      <EditListing />
-    </RequireAuth>
+    <Suspense
+      fallback={<LoadingPanel label="Loading listing…" withSkeleton />}
+    >
+      <RequireAuth roles={SELLER_ROLES} requireApprovedSeller>
+        <EditListing />
+      </RequireAuth>
+    </Suspense>
   );
 }
 
