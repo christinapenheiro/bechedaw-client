@@ -63,11 +63,12 @@ export default function AdminDashboardPage() {
           description="Create, edit, activate, or delete marketplace categories. Categories with listings are protected."
           actionLabel="Manage categories"
         />
-        <ComingSoonCard
+        <AdminActionCard
+          href="/dashboard/admin/listings"
           icon={<LayoutDashboard className="h-5 w-5" aria-hidden="true" />}
           title="Listing moderation"
-          description="Approve or reject listings, feature approved items, and remove content that breaks the rules."
-          milestone="Milestone 3"
+          description="Review submitted listings, approve or reject with reasons, feature approved items, and remove content that breaks the rules."
+          actionLabel="Moderate listings"
         />
         <ComingSoonCard
           icon={<ClipboardList className="h-5 w-5" aria-hidden="true" />}
