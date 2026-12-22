@@ -2,7 +2,7 @@ export type Role = "admin" | "user" | "seller";
 
 export type SellerStatus = "pending" | "approved" | "rejected";
 
-export type ListingCondition = "new" | "like_new" | "good" | "fair" | "poor";
+export type ListingCondition = "new" | "like-new" | "used" | "refurbished";
 
 export type ListingApprovalStatus = "pending" | "approved" | "rejected";
 
@@ -127,4 +127,94 @@ export interface CategoryPayload {
   description: string;
   image: string;
   isActive: boolean;
+}
+
+export type ListingSort = "newest" | "price_asc" | "price_desc" | "popular";
+
+export interface ListingLocation {
+  city: string;
+  area?: string;
+}
+
+export interface ListingImageUpload {
+  url: string;
+  publicId: string;
+}
+
+export interface ListingCategorySummary {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+export interface PublicSellerSummary {
+  id: string;
+  name: string;
+  businessName: string | null;
+  businessDescription: string | null;
+  ratingAverage: number;
+  ratingCount: number;
+  createdAt: string;
+}
+
+export interface AdminSellerSummary extends PublicSellerSummary {
+  email: string;
+  sellerStatus: SellerStatus | null;
+  isSuspended: boolean;
+  isBanned: boolean;
+}
+
+export interface Listing {
+  id: string;
+  title: string;
+  description: string;
+  images: string[];
+  price: number;
+  currency: string;
+  categoryId: string;
+  condition: ListingCondition;
+  location: ListingLocation;
+  sellerId: string;
+  approvalStatus: ListingApprovalStatus;
+  status: ListingStatus;
+  rejectionReason: string | null;
+  quantity: number;
+  isFeatured: boolean;
+  isPromoted: boolean;
+  views: number;
+  isDeleted: boolean;
+  deletedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ListingCardData extends Listing {
+  seller: PublicSellerSummary | null;
+  category: ListingCategorySummary | null;
+}
+
+export interface SellerListing extends Listing {
+  category: ListingCategorySummary | null;
+}
+
+export interface AdminListing extends Listing {
+  seller: AdminSellerSummary | null;
+  category: ListingCategorySummary | null;
+}
+
+export interface ListingDetail {
+  listing: Listing;
+  seller: PublicSellerSummary | null;
+  category: ListingCategorySummary | null;
+}
+
+export interface ListingPayload {
+  title: string;
+  description: string;
+  images: string[];
+  price: number;
+  categoryId: string;
+  condition: ListingCondition;
+  location: ListingLocation;
+  quantity?: number;
 }
