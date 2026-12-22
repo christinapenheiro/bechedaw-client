@@ -8,6 +8,7 @@ import {
   Sparkles,
   Store,
 } from "lucide-react";
+import { FeaturedListings } from "@/components/listings/FeaturedListings";
 
 const TRUST_POINTS = [
   {
@@ -112,7 +113,9 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+      <FeaturedListings />
+
+      <section className="mx-auto max-w-7xl px-4 pb-14 sm:px-6 lg:px-8">
         <div className="grid gap-5 md:grid-cols-3">
           {TRUST_POINTS.map((point) => (
             <article
@@ -128,8 +131,8 @@ export default function HomePage() {
           ))}
         </div>
         <p className="mt-8 rounded-2xl border border-dashed border-border bg-card/60 px-5 py-4 text-center text-xs text-muted">
-          Featured listings, popular categories, and customer testimonials are on their way to
-          the home page in the next milestones.
+          Popular categories and customer testimonials are on their way to the
+          home page in the next milestones.
         </p>
       </section>
     </>
