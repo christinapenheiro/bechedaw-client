@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   Package,
   ShoppingBag,
+  Store,
   UserRound,
 } from "lucide-react";
 import { RequireAuth, useAuthProfile } from "@/components/auth/RequireAuth";
@@ -69,7 +70,7 @@ function UserOverview() {
 
       <section className="mt-8">
         <h2 className="text-lg font-bold text-foreground">Quick actions</h2>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Link
             href="/dashboard/user/profile"
             className="group flex items-start gap-4 rounded-3xl border border-border bg-card p-5 shadow-sm transition-colors hover:border-primary/40 hover:bg-primary/[0.03] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
@@ -102,6 +103,25 @@ function UserOverview() {
               </span>
             </span>
           </Link>
+          {profile.role === "user" ? (
+            <Link
+              href="/dashboard/user/become-seller"
+              className="group flex items-start gap-4 rounded-3xl border border-border bg-card p-5 shadow-sm transition-colors hover:border-primary/40 hover:bg-primary/[0.03] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
+            >
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                <Store className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <span>
+                <span className="block text-sm font-semibold text-foreground">
+                  Become a seller
+                </span>
+                <span className="mt-1 block text-sm leading-relaxed text-muted">
+                  Apply to sell pre-owned items. An admin will review your
+                  business details and NID document.
+                </span>
+              </span>
+            </Link>
+          ) : null}
         </div>
       </section>
     </>

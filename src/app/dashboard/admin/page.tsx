@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 import {
+  ArrowRight,
   ClipboardList,
   LayoutDashboard,
   ShieldCheck,
   Store,
+  Tag,
   Users,
 } from "lucide-react";
 import { RequireAuth } from "@/components/auth/RequireAuth";
@@ -46,11 +49,19 @@ export default function AdminDashboardPage() {
           description="Search accounts, review activity, and ban or unban users with a full audit trail."
           milestone="Milestone 7"
         />
-        <ComingSoonCard
+        <AdminActionCard
+          href="/dashboard/admin/sellers"
           icon={<Store className="h-5 w-5" aria-hidden="true" />}
           title="Seller approvals"
-          description="Review seller applications and private verification documents, then approve, reject, or promote accounts."
-          milestone="Milestone 2"
+          description="Review seller applications and private NID documents, then approve or reject applicants."
+          actionLabel="Review seller applications"
+        />
+        <AdminActionCard
+          href="/dashboard/admin/categories"
+          icon={<Tag className="h-5 w-5" aria-hidden="true" />}
+          title="Categories"
+          description="Create, edit, activate, or delete marketplace categories. Categories with listings are protected."
+          actionLabel="Manage categories"
         />
         <ComingSoonCard
           icon={<LayoutDashboard className="h-5 w-5" aria-hidden="true" />}
@@ -66,5 +77,38 @@ export default function AdminDashboardPage() {
         />
       </div>
     </RequireAuth>
+  );
+}
+
+function AdminActionCard({
+  href,
+  icon,
+  title,
+  description,
+  actionLabel,
+}: {
+  href: string;
+  icon: ReactNode;
+  title: string;
+  description: string;
+  actionLabel: string;
+}) {
+  return (
+    <Link
+      href={href}
+      className="group flex flex-col rounded-3xl border border-border bg-card p-6 shadow-sm transition-colors hover:border-primary/40 hover:bg-primary/[0.03] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
+    >
+      <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+        {icon}
+      </span>
+      <h2 className="mt-4 text-base font-bold text-foreground">{title}</h2>
+      <p className="mt-1.5 flex-1 text-sm leading-relaxed text-muted">
+        {description}
+      </p>
+      <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-primary underline-offset-4 group-hover:underline">
+        {actionLabel}
+        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+      </span>
+    </Link>
   );
 }

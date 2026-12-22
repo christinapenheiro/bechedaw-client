@@ -5,6 +5,93 @@
 
 ---
 
+## 2026-12-22 — Milestone M2: Categories, Seller Verification & Admin Review
+
+**Status:** Implemented and verified with server unit tests, client static checks/build, and a live API smoke test against a dedicated throwaway database (`bechedaw-m2-smoke`, dropped afterwards) with real Cloudinary private NID upload/signed access.
+**Not yet verified:** interactive browser flows (no browser automation dependency installed; manual UI verification pending), real Resend email delivery (still requires a working `RESEND_API_KEY`).
+
+### Scope delivered
+
+| Area | Server (`bechedaw-server`) | Client (`bechedaw-client`) |
+| :--- | :--- | :--- |
+| Categories | Public `GET /api/v1/categories` (active only), `GET /api/v1/categories/:slug`; admin `POST/PATCH/DELETE /api/v1/admin/categories`; `includeInactive=true` admin-only; slug generation; duplicate name/slug conflict `409`; delete blocked with `409 CATEGORY_IN_USE` when listings reference the category | Admin CRUD page `/dashboard/admin/categories` (create/edit/activate/deactivate/delete with inline confirm, `CATEGORY_IN_USE` handling); public `/categories` now lists active categories from API |
+| Private NID uploads | `POST /api/v1/uploads/nid` (buyer/seller, rate-limited, 5 MB limit, magic-byte MIME validation JPEG/PNG/WebP/PDF), Cloudinary private upload to `bechedaw/nid/<userId>/<uuid>`; `POST /api/v1/uploads/image` for public images; no public URL/identifier exposed in application DTO | Buyer flow `/dashboard/user/become-seller` and seller flow `/dashboard/seller/status` reuse `SellerApplicationForm` with client-side file type/size validation and server field-error mapping |
+| Seller applications | `POST /api/v1/seller-applications` (owner/seller), `GET /api/v1/seller-applications/me`, `GET /api/v1/seller-applications/:id/document` (owner/admin signed URL); validates uploaded document ownership + MIME; one pending application per user via partial unique index; writes notifications for admins and applicant decisions | `/dashboard/seller/status` full state flow (approved/suspended/pending/rejected, rejection reason, reapply, history); buyer `/dashboard/user/become-seller` (approved buyer auto-refreshes profile, pending/rejected states) |
+| Admin seller review | `GET /api/v1/admin/seller-applications` with status filter + pagination + applicant summaries, `GET …/:id/document` signed private URL, `PATCH …/:id/review` approve/reject in a transaction (approval sets `role=seller`, `sellerStatus=approved`, business fields; rejection requires reason ≥ 3 chars; buyer rejection keeps `role=user` so they can reapply, seller rejection sets `sellerStatus=rejected`) | `/dashboard/admin/sellers` queue with pending/approved/rejected/all filters, pagination, applicant details, short-lived signed document link generation/open, approve with inline confirm, reject with reason; admin dashboard + navbar + buyer dashboard links updated |
+| Pending seller blocking | Approved-seller guards preserved; pending/rejected sellers cannot access admin queue; seller dashboard/status routing keeps pending/rejected users on `/dashboard/seller/status` | Route guards unchanged; buyer "Become a Seller" link added to Navbar (desktop + mobile) and buyer dashboard |
+
+### Key implementation details
+
+**Server**
+- `src/config/storage.ts`: Cloudinary-only storage (`isStorageConfigured()`, `uploadPrivateNid`, `uploadPublicImage`, `getPrivateDocumentUrl` using signed `private_download_url`). Missing credentials return `503 STORAGE_NOT_CONFIGURED`; there is no local filesystem fallback.
+- `src/modules/uploads/*`: Multer memory storage with 5 MB limit, magic-byte MIME validation (JPEG, PNG, WebP, PDF), `uploadRateLimiter`; Multer errors mapped in `errorHandler.ts` (`LIMIT_FILE_SIZE` → `413 FILE_TOO_LARGE`, others → `400 UPLOAD_ERROR`).
+- NID references are stored as `image:<ext>:bechedaw/nid/<userId>/<uuid>` or `raw:pdf:bechedaw/nid/<userId>/<uuid>.pdf`; the seller service verifies ownership prefix and MIME match before accepting an application (`validateNidDocumentReference`), preventing forged document references.
+- `src/modules/categories/*`: repository/service/controller/routes, zod validation (`name`, `description`, `image` URL, `isActive`), `slugify`, duplicate checks against case-insensitive names/slugs, delete guard checks `listings` count for the category before deleting.
+- `src/modules/sellers/*`: application submit/status/document/review, admin queue with applicant lookup and pagination, review wrapped in `withOptionalTransaction` (nested `withTransaction` bug in `src/utils/transaction.ts` fixed during smoke testing — result capture now works reliably with Atlas replica-set transactions).
+- `src/modules/notifications/repository.ts`: `createNotification`, `notifyAllAdmins`; documents written for application submission and decisions (notification API/bell remains M7).
+- `src/middleware/auth.ts`: added `optionalVerifyJwt` + `loadOptionalActiveUser` for the public category endpoints while keeping the mandatory `loadActiveUser` behavior unchanged on protected routes.
+- `src/app.ts`: mounted `/api/v1/uploads`, `/api/v1/seller-applications`, `/api/v1/admin/seller-applications`, `/api/v1/admin/categories`, `/api/v1/categories`; Better Auth remains mounted before JSON body parsers.
+
+**Client**
+- Added types (`SellerApplication`, `AdminSellerApplication`, `Category`, etc.), zod schemas (`seller-application.ts`, `category.ts`), services (`uploads.ts`, `seller-applications.ts`, `categories.ts`), hook `use-seller-applications.ts`, components `ApplicationSummary.tsx`, `SellerApplicationForm.tsx`, `CategoryForm.tsx`, `CategoriesList.tsx`.
+- New pages: `/dashboard/user/become-seller`, `/dashboard/admin/sellers`, `/dashboard/admin/categories`; `/dashboard/seller/status` and `/categories` rebuilt; admin/buyer dashboards and Navbar updated with M2 links.
+- Fetch effects avoid synchronous `setState` in effect bodies (React lint rule) and use request-id + cancellation guards to prevent stale responses overwriting newer state.
+
+### Technical decisions recorded
+
+1. **Cloudinary-only private NID storage** (approved): NID files are uploaded as Cloudinary `type: "private"` resources and only ever exposed through short-lived signed URLs returned to the applicant or an admin; the raw storage key is never included in application responses.
+2. **Signed document URL endpoint for the owner as well as admins**: `GET /api/v1/seller-applications/:id/document` (owner/admin) added alongside the admin path in the API spec, with ownership checks, so applicants can review their own submitted document.
+3. **Rejection keeps buyers as buyers**: rejecting an application from a `role: "user"` account sets only the application/status fields (no role change), allowing the user to remain a buyer and resubmit; rejecting a `role: "seller"` account sets `sellerStatus: "rejected"` and blocks dashboard access until approved.
+4. **Partial unique index on seller applications** (`{ userId: 1 }` where `status: "pending"`) enforces at most one pending application; Mongo duplicate-key errors are mapped to `409`.
+5. **Notifications are persisted in M2** for application submission (admins) and decisions (applicant), even though the notification API/bell UI is deferred to M7.
+6. **Category deletions are guarded server-side** by checking for referencing listings and returning `409 CATEGORY_IN_USE`; deactivation is the intended alternative.
+7. **`MONGODB_TRANSACTIONS` fix**: `withOptionalTransaction` now captures the result inside the transaction callback and verifies completion, fixing an error where nested transaction completion returned no result.
+
+### Files changed / added
+
+**Server (`F:\assignment\bechedaw\bechedaw-server`)**
+- Modified: `src/app.ts`, `src/middleware/auth.ts`, `src/middleware/errorHandler.ts`, `src/middleware/rateLimiter.ts`, `tests/health.test.ts`
+- Added: `src/config/storage.ts`, `src/modules/uploads/{controller,fileValidation,routes,service}.ts`, `src/modules/sellers/{controller,repository,routes,service,types,validation}.ts`, `src/modules/categories/{controller,repository,routes,service,types,validation}.ts`, `src/modules/notifications/repository.ts`, `src/utils/slug.ts`, `src/utils/transaction.ts`, `tests/m2.test.ts`
+- Dependencies: added `cloudinary` and `multer` (+ `@types/multer` dev) as required by the approved private upload storage design; no other new libraries.
+
+**Client (`F:\assignment\bechedaw\bechedaw-client`)**
+- Modified: `src/app/(public)/categories/page.tsx`, `src/app/dashboard/admin/page.tsx`, `src/app/dashboard/seller/status/page.tsx`, `src/app/dashboard/user/page.tsx`, `src/components/layout/Navbar.tsx`, `src/lib/utils.ts`, `src/types/index.ts`
+- Added: `src/app/dashboard/admin/{categories,sellers}/page.tsx`, `src/app/dashboard/user/become-seller/page.tsx`, `src/components/admin/CategoryForm.tsx`, `src/components/categories/CategoriesList.tsx`, `src/components/seller/{ApplicationSummary,SellerApplicationForm}.tsx`, `src/hooks/use-seller-applications.ts`, `src/schemas/{category,seller-application}.ts`, `src/services/{categories,seller-applications,uploads}.ts`
+
+### Verification
+
+| Check | Command | Result |
+| :--- | :--- | :--- |
+| Server typecheck | `npm run typecheck` (in `bechedaw-server`) | ✅ pass |
+| Server tests | `npm test` | ✅ 6 files, 43 tests passed (`health`, `validate`, `verifyJwt`, `rbac`, `auth`, `m2`) |
+| Server build | `npm run build` | ✅ pass |
+| Client lint | `npm run lint` (in `bechedaw-client`) | ✅ 0 errors, 0 warnings |
+| Client typecheck | `npx tsc --noEmit` | ✅ pass |
+| Client production build | `npm run build` | ✅ 25 routes compiled/prerendered (added `/dashboard/admin/categories`, `/dashboard/admin/sellers`, `/dashboard/user/become-seller`) |
+| Live M2 smoke test | `tsx src/server.ts` on port 5055 with `MONGODB_DB_NAME=bechedaw-m2-smoke` + script exercising all M2 endpoints | ✅ all assertions passed; test DB dropped and server stopped afterwards |
+
+Live smoke coverage (real MongoDB Atlas + real Cloudinary):
+- Category list (public/admin), inactive visibility rules, create/duplicate `409`/non-admin `403`, deactivate hides from public list + slug `404`, reactivate, detail by slug, delete guard `409 CATEGORY_IN_USE` with a listing referencing the category, delete of unused category `200`.
+- NID upload: invalid type `400`, >5 MB `413`, valid PNG `201` with private storage key and no public URL/identifier exposed.
+- Buyer application: forged document ownership `400`, submit `201` pending, duplicate pending `409`, applicant status/history reads, admin queue with applicant summary, buyer blocked from admin document endpoint `403`, admin + owner signed document URLs (expiry + signature, signed URL fetched `200`), admin notification persisted.
+- Rejection requires reason (`400` without), rejection `200` with reason, buyer stays `role: "user"`, applicant notification persisted, rejection reason visible to applicant, buyer can reapply `201`; approval `200` promotes to `role: "seller"`, `sellerStatus: "approved"`, stores business name/description, notifications, live `/users/me` reflects new role immediately, approved seller blocked from re-applying `409`.
+- Pending seller flow: signup seller `role: "seller"`, `sellerStatus: "pending"`, upload NID, submit, reject (`sellerStatus: "rejected"`), admin queue still `403`, reapply and approve → `sellerStatus: "approved"`.
+
+### Environment & test instructions
+
+- Server `.env` requires `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` for uploads/signed documents (see `.env.example`). Without them upload endpoints return `503 STORAGE_NOT_CONFIGURED`; categories/seller-application endpoints that don't call storage still function.
+- Manual browser checks still recommended: sign up as buyer → `/dashboard/user` → Become a Seller → upload NID → submit; sign up as seller → `/dashboard/seller/status`; promote an account to `role: "admin"` in MongoDB → review `/dashboard/admin/sellers` (generate/open signed NID link, approve/reject) and manage `/dashboard/admin/categories`; check public `/categories` reflects active categories only; confirm pending sellers are blocked from `/dashboard/seller` and redirect to `/dashboard/seller/status`.
+
+### Known limitations & follow-ups
+
+- **Not browser-automated:** interactive UI flows were verified by build/typecheck/lint and API smoke test, not by a browser automation tool.
+- **Contact email still unverified** without a working `RESEND_API_KEY` (`503 EMAIL_NOT_CONFIGURED` expected when missing).
+- **Listing schema mismatch remains an M3 issue:** M1/client listing condition values differ from server constants; not touched in M2.
+- **Deferred by design:** notification API/bell (M7), listings/browse/search (M3), home page category sections (M4), checkout/orders (M5), delivery/escrow/reviews (M6), admin governance (M7), AI/analytics (M8).
+- No git commits were created for this work.
+
+---
+
 ## 2026-12-20 — Milestone M1: Identity, RBAC & Shell
 
 **Status:** Implemented and verified with static checks + automated unit/route tests.

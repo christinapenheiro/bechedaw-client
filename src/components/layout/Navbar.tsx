@@ -11,6 +11,7 @@ import {
   Package,
   Search,
   ShieldCheck,
+  Store,
   UserRound,
   X,
 } from "lucide-react";
@@ -203,6 +204,14 @@ export function Navbar() {
                         onSelect={() => setMenuOpen(false)}
                       />
                     ) : null}
+                    {role === "user" ? (
+                      <MenuLink
+                        href="/dashboard/user/become-seller"
+                        icon={<Store className="h-4 w-4" aria-hidden="true" />}
+                        label="Become a Seller"
+                        onSelect={() => setMenuOpen(false)}
+                      />
+                    ) : null}
                     <MenuLink
                       href={profilePath}
                       icon={<UserRound className="h-4 w-4" aria-hidden="true" />}
@@ -332,6 +341,14 @@ export function Navbar() {
                         href={ordersPath}
                         icon={<Package className="h-4 w-4" aria-hidden="true" />}
                         label="My Orders"
+                        onSelect={() => setMobileOpen(false)}
+                      />
+                    ) : null}
+                    {role === "user" ? (
+                      <MenuLink
+                        href="/dashboard/user/become-seller"
+                        icon={<Store className="h-4 w-4" aria-hidden="true" />}
+                        label="Become a Seller"
                         onSelect={() => setMobileOpen(false)}
                       />
                     ) : null}

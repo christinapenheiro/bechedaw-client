@@ -59,3 +59,72 @@ export interface ContactPayload {
   subject: string;
   message: string;
 }
+
+export type SellerApplicationStatus = "pending" | "approved" | "rejected";
+
+export type SellerApplicationType = "self_applied" | "admin_promoted";
+
+export interface NidDocumentUpload {
+  storageKey: string;
+  mimeType: "image/jpeg" | "image/png" | "application/pdf";
+  sizeBytes: number;
+}
+
+export interface SellerApplication {
+  id: string;
+  userId: string;
+  applicationType: SellerApplicationType;
+  businessName: string;
+  businessDescription: string;
+  nidOrDocument: {
+    mimeType: string;
+    sizeBytes: number;
+  };
+  status: SellerApplicationStatus;
+  rejectionReason: string | null;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+}
+
+export interface ApplicantSummary {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  sellerStatus: SellerStatus | null;
+  isBanned: boolean;
+  isSuspended: boolean;
+}
+
+export interface AdminSellerApplication extends SellerApplication {
+  applicant: ApplicantSummary | null;
+}
+
+export interface MySellerApplications {
+  current: SellerApplication | null;
+  history: SellerApplication[];
+}
+
+export interface SignedDocumentUrl {
+  signedUrl: string;
+  expiresIn: number;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  image: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CategoryPayload {
+  name: string;
+  description: string;
+  image: string;
+  isActive: boolean;
+}
