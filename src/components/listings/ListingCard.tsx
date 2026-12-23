@@ -1,4 +1,8 @@
+"use client";
+
+import Link from "next/link";
 import { MapPin, Package, Star } from "lucide-react";
+import { WishlistToggleButton } from "@/components/listings/WishlistToggleButton";
 import { formatBdt } from "@/lib/utils";
 import { LISTING_CONDITION_LABELS } from "@/schemas/listing";
 import type { ListingCardData } from "@/types";
@@ -16,11 +20,11 @@ export function ListingCard({ listing }: ListingCardProps) {
     : listing.location.city;
 
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-sm transition-shadow hover:shadow-md">
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md">
       <div
         role="img"
         aria-label={`${listing.title} cover image`}
-        className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-primary/10 bg-cover bg-center text-primary"
+        className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-primary/10 bg-cover bg-center text-primary transition-transform duration-300 group-hover:scale-[1.01]"
         style={
           coverImage
             ? { backgroundImage: `url("${coverImage.replace(/"/g, "%22")}")` }
@@ -33,21 +37,26 @@ export function ListingCard({ listing }: ListingCardProps) {
         </span>
         {listing.isFeatured ? (
           <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200">
-            <Star
-              className="h-3 w-3 fill-current"
-              aria-hidden="true"
-            />
+            <Star className="h-3 w-3 fill-current" aria-hidden="true" />
             Featured
           </span>
         ) : null}
+        <WishlistToggleButton
+          listingId={listing.id}
+          listingTitle={listing.title}
+          className="absolute bottom-3 right-3 z-10"
+        />
       </div>
 
       <div className="flex flex-1 flex-col p-4">
-        <div className="flex items-start justify-between gap-2">
-          <h2 className="line-clamp-2 text-sm font-bold leading-snug text-foreground">
+        <h2 className="line-clamp-2 text-sm font-bold leading-snug text-foreground">
+          <Link
+            href={`/listings/${encodeURIComponent(listing.id)}`}
+            className="rounded-sm transition-colors after:absolute after:inset-0 after:rounded-3xl after:content-[''] group-hover:text-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25"
+          >
             {listing.title}
-          </h2>
-        </div>
+          </Link>
+        </h2>
         <p className="mt-2 text-lg font-extrabold text-foreground">
           {formatBdt(listing.price)}
         </p>
