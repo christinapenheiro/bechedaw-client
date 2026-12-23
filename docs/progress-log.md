@@ -5,6 +5,109 @@
 
 ---
 
+## 2026-12-23 — Milestone M3: Listings & Moderation
+
+**Status:** Implemented and verified with server unit tests, client static checks/build, and a live API smoke test against a dedicated throwaway database (`bechedaw-m3-smoke`, dropped afterwards) with a real Cloudinary public image upload.
+**Not yet verified:** interactive browser flows (no browser automation dependency installed; manual UI verification pending), real Resend email delivery (still requires a working `RESEND_API_KEY`), and the public listing detail page/wishlist UI (deferred to M4).
+
+### Scope delivered
+
+| Area | Server (`bechedaw-server`) | Client (`bechedaw-client`) |
+| :--- | :--- | :--- |
+| Listing CRUD (seller) | `GET/POST /api/v1/seller/listings`, `PATCH /api/v1/seller/listings/:id`, `PATCH /api/v1/seller/listings/:id/status`, `DELETE /api/v1/seller/listings/:id`; gated by `verifyJwt`, `verifyTokenSubject`, `loadActiveUser`, `requireRole("seller")`, `requireApprovedSeller`; strict zod validation (title, description, 1–5 image URLs, positive price, active category, condition enum, city/area, quantity); soft delete (`isDeleted`, `deletedAt`) | `ListingForm` (create/edit) with react-hook-form + zod, active category loading, condition labels, BDT price, quantity, city/optional area, 1–5 image uploads via `POST /api/v1/uploads/image` with previews/remove/upload limit, server field-error mapping (including nested `location.city`, `images.*`), re-moderation notice; `/dashboard/seller/listings` manager with approval/availability filters, badges, views, rejection reason, edit, pause/activate, mark sold, relist, delete confirm, pagination; `/dashboard/seller/listings/create`; `/dashboard/seller/listings/[id]/edit`; seller dashboard summary counts + Create Listing CTA |
+| Public listing discovery | `GET /api/v1/listings` (`q`, `category` slug, `minPrice`, `maxPrice`, `condition`, `city`, `sort` newest/price_asc/price_desc/popular, `page`, `limit ≤ 48`), `GET /api/v1/listings/featured` (`limit ≤ 20`), `GET /api/v1/listings/:id` (optional JWT; owner/admin bypass; non-public returns `404`), `POST /api/v1/listings/:id/view` | `/browse` URL-synced search/filter/sort/paginated results (`BrowseListings`) with category options, price-range validation, loading skeletons, error retry, empty states, numbered pagination; `ListingCard`; home page featured listings section (`FeaturedListings`); `fetchListingDetail` typed helper ready for the M4 detail page |
+| Admin moderation | `GET /api/v1/admin/listings` (`q`, `approvalStatus`, `status`, `isFeatured`, pagination) with seller + category summaries; `PATCH …/:id/moderate` (approve; reject requires 3–500 char reason); `PATCH …/:id/feature` (approved listings only); `DELETE …/:id` (soft delete, optional 3–500 char reason) | `/dashboard/admin/listings` queue with keyword search, approval/status/featured filters, image previews, description/location, seller trust + suspension/ban warnings, approve, reject with required inline reason validation, feature/unfeature toggle (approved only), remove with confirmation + optional reason, pagination; admin dashboard card now links to moderation |
+| Visibility & moderation rules | Public visibility requires `approvalStatus="approved"` + `status="active"` + not deleted + seller `role="seller"`/`sellerStatus="approved"`/not suspended/not banned + category active; material edits (`title`, `description`, `images`, `categoryId`, `condition`) on approved/rejected listings reset `approvalStatus="pending"` and clear `rejectionReason`, notifying admins; non-material edits (`price`, `location`, `quantity`) keep approval; rejected listings can be edited/resubmitted; status transitions `active`/`pending`/`sold`; reactivation blocked with `409 OUT_OF_STOCK` or `409 LISTING_RESERVED`; cross-seller edits/status/delete return `404` | Client UI reflects dual statuses (`approvalStatus` + availability), shows rejection reasons, warns on edit of approved/rejected listings, and surfaces `OUT_OF_STOCK`/`LISTING_RESERVED` errors via toasts; public `/browse` and home featured section only show server-returned visible listings |
+| View tracking | `POST /api/v1/listings/:id/view` records views with in-memory 24h dedupe (session header hash, else user id, else IP+UA hash); owner views excluded; non-public/deleted returns `404` | View count is displayed in seller/admin listings and cards; detail-page view POST wiring is deferred to M4 with the public detail page |
+
+### Key implementation details
+
+**Server**
+- `src/modules/listings/validation.ts`: zod schemas for create/update/status/public/admin/review queries + moderation/feature/delete bodies; strict objects reject privileged fields (`approvalStatus`, `sellerId`, `isFeatured`, `isDeleted`) with `400 VALIDATION_ERROR`; query coercion and cross-field price range validation (`minPrice ≤ maxPrice`); `errorHandler` maps zod issues to `details[].field` (`location.city`, etc.).
+- `src/modules/listings/repository.ts`: MongoDB queries/indexes for public/admin/seller listing pages, seller/category joins, featured lookups, atomic view increments and updates; `LISTING_SORTS` covers newest/price ascending/price descending/popular.
+- `src/modules/listings/service.ts`: visibility rule (`isPubliclyVisibleListing`), material change detector (`isMaterialListingChange`), listing CRUD, status transition guards, moderation + delete notifications persisted via `createNotification`/`notifyAllAdmins` inside `withOptionalTransaction`, view resolution/dedupe (`resolveListingViewKey` + TTL map).
+- `src/modules/listings/controller.ts`, `routes.ts`, `types.ts`: route wiring and DTO shaping (`id` DTO id, attached `seller`/`category` summaries; public seller summaries omit email; admin seller summaries include email/sellerStatus/isSuspended/isBanned).
+- `src/app.ts`: mounted `/api/v1/listings`, `/api/v1/seller/listings`, `/api/v1/admin/listings`.
+- Notifications written for listing creation (admins), approval/rejection (seller), material-edit resubmission (admins), admin delete (seller). Notification read APIs/UI remain M7.
+
+**Client**
+- `src/schemas/listing.ts`: `LISTING_CONDITIONS` aligned to server/DB enum (`new`, `like-new`, `used`, `refurbished`), labels, 1–5 image limit, 5 MB / JPEG-PNG-WebP validation, `listingFormSchema`.
+- `src/services/listings.ts`: typed public/seller/admin API calls; public calls use `authenticated: false`; `uploadPublicImage` added to `src/services/uploads.ts`; listing types in `src/types/index.ts`.
+- Seller pages: `/dashboard/seller/listings` manager, `/dashboard/seller/listings/create`, `/dashboard/seller/listings/[id]/edit` (loads own listing via paginated `fetchSellerListings`, request-id/cancellation guards, Suspense boundary around dynamic route hooks for Next 16 instant navigation), seller dashboard summary updated.
+- Admin page: `/dashboard/admin/listings` uses awaited load effects with request-id/cancellation, inline reject/remove confirmation panels with client validation, pagination; admin dashboard "Listing moderation" placeholder replaced with `AdminActionCard` link.
+- Public pages: `/browse` server page wraps `BrowseListings` in `<Suspense>`; URL is source of truth for filters/sort/page (`q`, `category`, `minPrice`, `maxPrice`, `condition`, `city`, `sort`, `page`), navbar search already navigates to `/browse?q=…`; home page renders `FeaturedListings` client section with skeletons/empty state. `ListingCard` is informational only (not linked) until the M4 `/listings/[id]` detail page exists.
+- Build fix: `src/app/dashboard/seller/listings/[id]/edit/page.tsx` wraps `useParams`/auth usage in `<Suspense>` to satisfy Next 16.3 blocking-prerender-client-hook check.
+
+### Technical decisions recorded
+
+1. **Public visibility rule** requires all of: `approvalStatus === "approved"`, `status === "active"`, `isDeleted !== true`, seller live `role === "seller"` and `sellerStatus === "approved"` and not suspended/banned, and category active. Deactivating a category hides its approved listings publicly without changing their approvalStatus; reactivating restores visibility.
+2. **Material vs non-material edits:** edits to `title`, `description`, `images`, `categoryId`, or `condition` on an approved or rejected listing reset `approvalStatus` to `pending`, clear `rejectionReason`, and notify all admins; edits only to `price`, `location`, or `quantity` keep the current approval status. Rejected listings can be resubmitted by editing without creating a new listing.
+3. **Status transition guard:** seller `PATCH /seller/listings/:id/status` returns `{ _id, status }`; setting status to `active` rejects out-of-stock (`quantity < 1`, `409 OUT_OF_STOCK`) and actively reserved listings (`reservedBy` + future `reservedUntil`, `409 LISTING_RESERVED`). M5 checkout will use these reservation fields.
+4. **Moderation contracts:** rejecting requires `rejectionReason` (3–500 chars) and stores it on the listing + notifies the seller; approving clears it; featuring is allowed only for `approved` listings (`400 LISTING_NOT_APPROVED`); admin remove is a soft delete with optional 3–500 char reason sent in the seller notification.
+5. **View dedupe** is in-process TTL memory (24h) keyed by hashed `X-View-Session` header, else `u:<userId>`, else hashed `ip|userAgent`; owner views are excluded; non-public/deleted listings return `404`. Views reset on server restart (no new collection/index introduced in M3; sufficient for analytics baseline and M8 can replace if needed).
+6. **Seller edit screen data source:** API spec has no single seller-owned listing GET endpoint, so the edit page loads pages from `GET /api/v1/seller/listings` (`limit=50`) and finds the listing by id; typed `fetchListingDetail` remains for owner/public detail.
+7. **Client error mapping** handles nested zod fields from `ApiClientError.details` (`location.city`, `location.area`, `images.*`) in `ListingForm`, and client-side image count validation blocks submit when no images are present.
+8. **Public browse is URL-driven** so searches from the navbar (`/browse?q=…`), shared links, back/forward and pagination are consistent; categories loaded from public active list, with current inactive category kept as an option when editing.
+
+### Files changed / added
+
+**Server (`F:\assignment\bechedaw\bechedaw-server`)**
+- Modified: `src/app.ts`
+- Added: `src/modules/listings/{types,validation,repository,service,controller,routes}.ts`, `tests/m3.test.ts`
+
+**Client (`F:\assignment\bechedaw\bechedaw-client`)**
+- Modified: `src/types/index.ts`, `src/services/uploads.ts`, `src/app/(public)/page.tsx`, `src/app/(public)/browse/page.tsx`, `src/app/dashboard/seller/page.tsx`, `src/app/dashboard/seller/listings/page.tsx`, `src/app/dashboard/admin/page.tsx`
+- Added: `src/schemas/listing.ts`, `src/services/listings.ts`, `src/components/seller/ListingForm.tsx`, `src/components/listings/{ListingCard,BrowseListings,FeaturedListings}.tsx`, `src/app/dashboard/seller/listings/create/page.tsx`, `src/app/dashboard/seller/listings/[id]/edit/page.tsx`, `src/app/dashboard/admin/listings/page.tsx`
+
+### Verification
+
+| Check | Command | Result |
+| :--- | :--- | :--- |
+| Server typecheck | `npm run typecheck` (in `bechedaw-server`) | ✅ pass |
+| Server tests | `npm test` | ✅ 7 files, 54 tests passed (`health`, `validate`, `verifyJwt`, `rbac`, `auth`, `m2`, `m3`) |
+| Server build | `npm run build` | ✅ pass |
+| Client lint | `npm run lint` (in `bechedaw-client`) | ✅ 0 errors, 0 warnings |
+| Client typecheck | `npx tsc --noEmit` | ✅ pass |
+| Client production build | `npm run build` | ✅ pass, 28 pages generated/prerendered (added `/browse` real page, `/dashboard/seller/listings` manager/create/edit, `/dashboard/admin/listings`) |
+| Live M3 smoke test | `npx tsx src/server.ts` on port 5055 with `BACKEND_URL=http://localhost:5055`, `MONGODB_DB_NAME=bechedaw-m3-smoke` + script exercising M3 endpoints (349 assertions) | ✅ all assertions passed; temp DB dropped and server stopped afterwards |
+
+Live smoke coverage (real MongoDB Atlas + real Cloudinary public upload):
+- Auth/role guards: unauthenticated seller list `401`, buyer/non-admin `403`, pending seller blocked `403`, admin category create `201`, seller category create `403`.
+- Upload: real Cloudinary public image upload `201`, returned secure delivery URL and publicId used as listing image.
+- Listing validation: price `0` rejected (`price` detail), >5 images, empty images, unknown category `INVALID_CATEGORY`, mass-assigned `approvalStatus` rejected.
+- Pre-approval: pending listings hidden from public list/detail/views/featured; owner/admin detail allowed; other buyer `404`; moderate/feature on pending blocked (`LISTING_NOT_APPROVED` for featuring); admin queue includes seller email/status/flags and category.
+- Moderation + feature: approve 4 listings `200`; public list/detail/attached seller+category (no email leakage in public seller); feature → featured list contains listing; unfeature empties; feature again; seller notified of approval; non-admin moderation/feature `403`; reject without reason `400` (`rejectionReason` detail), short reason `400`, valid reject stores reason + notifies seller with reason + hides listing; owner can view rejected detail.
+- Seller edits: price-only and quantity/location edits keep `approved`; title edit resets `pending`, clears rejection reason, notifies admins, hides publicly; re-approval restores; rejected edit resubmits (`pending`), approval restores public visibility; status pause→sold→active reflects visibility; invalid status `400`.
+- Reactivation guards: seeded stock/reservation state produced `409 OUT_OF_STOCK` and `409 LISTING_RESERVED`, then reactivated successfully.
+- Isolation/IDOR: seller2 cannot PATCH/status/DELETE seller1 listing (`404` each), DB unchanged.
+- Public search: `q` title/description, category slug, price range inclusive + validation, condition, case-insensitive city, combined filters, price_asc/price_desc/popular ordering, pagination disjoint pages + out-of-range, featured limit, invalid queries/IDs `400`, missing listing `404`.
+- Views: session-based dedupe (second same session no increment, different session increments), owner excluded, authenticated buyer dedupe, non-public view `404`, popular sort puts most viewed first.
+- Seller restrictions: suspended seller listings hidden from list/detail/views; banned seller hidden; restoring flags restores visibility; owner detail bypass remains.
+- Category lifecycle: deactivating category hides approved active listing from public list/detail/category filter and blocks new listing creation (`INVALID_CATEGORY`); admin still sees it; reactivation restores.
+- Lists: seller own-only pagination/filter (`approvalStatus`, `status`), seller isolation between seller1/seller2, admin keyword/status/featured/pagination filters and invalid query handling.
+- Soft delete: seller delete `200 {_id,isDeleted:true}`, hides public list/detail, owner public detail `404`, admin public detail allowed, seller/admin default lists exclude, DB has `isDeleted` + `deletedAt`, repeat delete/edit `404`.
+- Admin delete: invalid/short reason `400`, non-admin `403`, valid removal with reason notifies seller with reason, repeat `404`, removal without body succeeds (reason optional), nonexistent moderate `404`.
+- Notifications: 15 persisted `listing_moderation` notifications, all unread by default.
+
+### Environment & test instructions
+
+- Server `.env` needs `CLOUDINARY_*` for upload endpoints (`503 STORAGE_NOT_CONFIGURED` without them) and `MONGODB_URI`/`BETTER_AUTH_SECRET`/`BACKEND_URL`/`FRONTEND_URL`.
+- For live smoke tests use a throwaway DB (`MONGODB_DB_NAME=bechedaw-m3-smoke`), non-default `PORT=5055`, `BACKEND_URL=http://localhost:5055` (issuer/audience must match the port used to mint tokens), drop the temp DB before/after, and do not stop the user's dev server on port 5000.
+- Client requires `Suspense` around client components calling navigation hooks (`useParams`, `useSearchParams`, `usePathname`) on prerendered routes under Next 16.3 Instant Navigations (`cacheComponents` enabled).
+- Manual browser checks recommended: seller upload+create listing → visible pending in `/dashboard/seller/listings`; admin promote account to `role:"admin"` in MongoDB → `/dashboard/admin/listings` approve feature/reject with reason; public `/browse` filters/search/sort; home featured section; seller edit material change re-enters moderation, pause/mark sold/relist/delete.
+
+### Known limitations & follow-ups
+
+- **Not browser-automated:** client UI was verified by lint/typecheck/production build and live API smoke test, not by browser automation.
+- **Public listing detail page and wishlist UI are M4:** `ListingCard` is informational only (no dead links) and view tracking is server-side only until the detail page wires `POST /listings/:id/view`; `fetchListingDetail` helper is ready.
+- **In-memory view dedupe resets on restart** and is per server process (acceptable for current single-process deployment; revisit when scaling or doing M8 analytics).
+- **Notifications are persisted only:** notification list/read APIs and bell UI remain deferred to M7.
+- **Contact email still unverified** without a working `RESEND_API_KEY` (`503 EMAIL_NOT_CONFIGURED` when missing).
+- **Docs naming discrepancy:** `AGENTS.md` references `docs/10-progress-log.md` and `docs/09-technical-decisions.md`, but this repository's actual docs are unnumbered and decisions are recorded within this progress log; milestone entries follow that existing convention.
+- **Deferred by design:** listing detail/views UI + wishlist (M4), checkout/orders/payments (M5), delivery/escrow/reviews + seller order management (M6), notification UI/admin governance/analytics (M7), AI features (M8).
+
+---
+
 ## 2026-12-22 — Milestone M2: Categories, Seller Verification & Admin Review
 
 **Status:** Implemented and verified with server unit tests, client static checks/build, and a live API smoke test against a dedicated throwaway database (`bechedaw-m2-smoke`, dropped afterwards) with real Cloudinary private NID upload/signed access.
