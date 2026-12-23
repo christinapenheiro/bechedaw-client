@@ -5,6 +5,110 @@
 
 ---
 
+## 2026-12-23 — Milestone M4: Discovery, Listing Details, Wishlist & Home Storefront
+
+**Status:** Implemented and verified with server unit tests, client static checks/build, and a live API smoke test against a dedicated throwaway database (`bechedaw-m4-smoke`, dropped afterwards).
+**Not yet verified:** interactive browser flows (no browser automation dependency installed; manual UI verification pending), real Resend email delivery (still requires a working `RESEND_API_KEY`), and checkout/payment behavior (deferred to M5).
+
+### Scope delivered
+
+| Area | Server (`bechedaw-server`) | Client (`bechedaw-client`) |
+| :--- | :--- | :--- |
+| Home Page (`FR-003`) | Reuses public categories (`GET /api/v1/categories`), featured listings (`GET /api/v1/listings/featured`), and new public testimonials (`GET /api/v1/reviews/testimonials`) | Dynamic Hero with “Start Selling” / “Explore Listings” CTAs and marketplace snapshot; `FeaturedListings` skeleton/empty/error; 4-step “How Bechedaw.com works”; `PopularCategories` API-backed cards with skeleton/empty/error and category links; “Why choose Bechedaw.com?” highlights; `Testimonials` API-backed 4–5 star feed with skeleton/empty/error; seller CTA banner; smooth scrolling (`scroll-smooth`), hover motion, and Framer Motion scroll reveals with reduced-motion fallback |
+| Listing Details (`FR-027`, `FR-032`, `FR-033`) | Uses existing `GET /api/v1/listings/:id` (optional JWT; owner/admin visibility bypass, non-public `404`) and `POST /api/v1/listings/:id/view` (session-header dedupe, owner excluded) | `/listings/[id]` page (Suspense-wrapped client view) with loading skeleton, not-found/error states, image gallery/thumbnails, title, description, BDT price, condition badge, category link, location, quantity, listed date, view count, seller card with business details and trust score (rating average + review count), featured/condition badges; view POST wired once per tab session; disabled Buy Now states for sold, unavailable, own listing, and admin; guest CTA routes to login (no M5 checkout contract invented); wishlist toggle for public listings |
+| Wishlist (`FR-033`) | `GET /api/v1/users/me/wishlist` now filters saved items with full BR-001 public visibility (approved + active + not deleted + approved/active seller not suspended/banned + active category); `GET /api/v1/users/me` `wishlistCount` and POST/DELETE wishlist responses return counts of visible saved listings | Root `WishlistProvider` loads saved ids via paginated wishlist API, exposes saved/pending state and live visible count, optimistic add/remove with rollback + toasts, guest sign-in prompt, user/seller-only controls (hidden for admin); `WishlistToggleButton` on listing cards (icon) and detail page (full); `/dashboard/user/wishlist` buyer/seller page with paginated saved cards, loading skeleton, error retry, empty state, remove action and details links; Navbar desktop/mobile “My Wishlist” links; buyer dashboard overview shows live count and quick-action links; “arrives in Milestone 4” placeholder removed |
+| Public card linking | — | `ListingCard` now links to `/listings/[id]` while keeping the card accessible, shows condition/featured badges, seller trust score, and wishlist toggle; browse and featured sections now navigate to the real detail route |
+| Homepage testimonials API | `GET /api/v1/reviews/testimonials` public endpoint (query `limit` default 6, min 1, max 12; filters `rating >= 4`, newest first; returns safe `ReviewDto[]`) | `fetchTestimonials(limit)` typed service; displays 4–5 star comments with “Verified buyer” + date (API returns `reviewerId` only, no name/avatar join was invented) |
+| Tests | New `tests/m4.test.ts` covering wishlist pagination validation, testimonials validation/DTO, BR-001 visibility matrix and view dedupe key resolution | Static checks + production build; live API smoke covers end-to-end contracts |
+
+### Key implementation details
+
+**Server**
+- `src/modules/users/repository.ts`: `findVisibleListingsByIds` now applies full BR-001 visibility via `findActiveSellerIds()` / `findActiveCategoryIds()` (returns `[]` when either list is empty); `addListingToWishlist` / `removeListingFromWishlist` return the user’s saved wishlist ids so services can compute visible counts.
+- `src/modules/users/service.ts`: `getOwnProfile`, `updateOwnProfile`, `addWishlistItem` and `removeWishlistItem` report `wishlistCount` using the same visible-listing query as the wishlist list (FR-033 count matches visible saved items). Wishlist add still validates only that the listing id is valid and the listing exists/not deleted (per existing API contract), so a hidden listing can remain saved but is not listed or counted until visible again.
+- `src/modules/reviews/{types,repository,validation,service,controller,routes}.ts`: testimonial endpoint (`rating >= 4`, sort `createdAt desc, _id desc`, `limit ≤ 12`, default 6) mounted at `/api/v1/reviews`. Review creation/trust-score recalculation/admin moderation remain M6.
+- `src/app.ts`: mounted `/api/v1/reviews`.
+
+**Client**
+- `src/lib/api.ts`: added `optionalAuth` option so detail/view requests attach a JWT when a session exists but still work for guests instead of failing with `401` before the request.
+- `src/lib/view-session.ts`: per-tab `sessionStorage` UUID (in-memory fallback if storage blocked) sent as `X-View-Session`; keeps server-side view dedupe stable across reloads without exposing the raw header in dedupe keys.
+- `src/services/listings.ts`: `fetchListingDetail` now uses `optionalAuth`; new `recordListingView(id)` sends `POST /listings/:id/view` with the session header.
+- `src/services/reviews.ts`, `src/types/index.ts`: typed `Review` / `fetchTestimonials`; `ListingDetail` unchanged contract.
+- `src/components/wishlist/WishlistProvider.tsx` + root layout wiring: avoids duplicate wishlist fetches/toggles across cards, detail, wishlist page and dashboard overview; roles `user`/`seller` only; admin controls hidden and server still enforces `403`.
+- `src/components/listings/ListingDetailView.tsx` + `src/app/(public)/listings/[id]/page.tsx`: request-id/cancellation guarded loading, retry, owner/admin/non-public awareness, best-effort view recording; gallery thumbnails switch selected image; price/condition/category/seller trust score/views shown.
+- `src/components/listings/WishlistToggleButton.tsx`: icon and full variants, pressed state, pending spinner, accessible labels, optimistic state via provider.
+- `src/components/listings/ListingCard.tsx`: real detail links, wishlist icon toggle, preserved hover/badge behavior.
+- `src/components/home/Reveal.tsx`: Framer Motion `whileInView` reveal with `useReducedMotion` fallback (plain wrapper).
+- `src/components/home/PopularCategories.tsx`: fetches `fetchCategories(false)`, max 8 cards, skeleton/empty/error with retry, links `/browse?category=<slug>`.
+- `src/components/home/Testimonials.tsx`: fetches `fetchTestimonials(6)`, star rating, comment, verified-buyer caption, date; empty/error/skeleton states.
+- `src/app/(public)/page.tsx`: rebuilt storefront sections per FR-003 (Hero, Featured, 4-step How It Works, Popular Categories, Why Choose, Testimonials, seller CTA).
+- `src/app/dashboard/user/wishlist/page.tsx`: buyer/seller wishlist manager with pagination clamp, remove + profile refresh, empty/skeleton/error states, accessible links/buttons.
+- `src/components/layout/Navbar.tsx`: “My Wishlist” in desktop account menu and mobile menu for user/seller.
+- `src/app/dashboard/user/page.tsx`: wishlist stat card links to `/dashboard/user/wishlist` and uses live provider count; quick-action “My wishlist” card added; placeholder text removed.
+
+### Technical decisions recorded
+
+1. **Wishlist count consistency:** profile `wishlistCount` and add/remove responses count only publicly visible saved listings, matching what `GET /users/me/wishlist` returns per BR-001. Inactive categories, suspended/banned sellers, and non-approved/non-active listings disappear from the list and count until restored. Saved-but-hidden items remain in `users.wishlist` without inflating the count.
+2. **Optional-auth reads:** public detail and view endpoints send the JWT when available (to let owners/admins see non-public listings) but must not turn guests into `401` failures; `optionalAuth` only throws if `authenticated` is true and no token exists and `optionalAuth` is false.
+3. **View session key:** client keeps one id per browser tab session and sends `X-View-Session`; server continues to dedupe for 24h in memory by hashed session header (fallbacks: user id, then ip+user-agent hash) and excludes the owner.
+4. **Testimonials display:** the public `ReviewDto` exposes `reviewerId` but not reviewer name/avatar; UI labels entries “Verified buyer” and shows date rather than inventing a join or exposing ids. Endpoint returns 4–5 star reviews newest first, matching the API specification.
+5. **Buy Now at M4:** button reflects unavailable/sold/owner/admin states and redirects guests to login, but no checkout endpoint or fake order creation was introduced; M5 owns the checkout/payment contract.
+6. **Framer Motion scope:** used only for lightweight scroll reveal (`Reveal`) with a reduced-motion fallback; hover/smooth-scroll effects use existing Tailwind/CSS to avoid adding dependencies.
+7. **No checkout/order invention:** wishlist and detail pages only rely on existing M1–M3 APIs plus the public testimonials contract; reviews creation, order management, notifications UI and analytics stay in their assigned milestones.
+
+### Files changed / added
+
+**Server (`F:\assignment\bechedaw\bechedaw-server`)**
+- Modified: `src/app.ts`, `src/modules/users/repository.ts`, `src/modules/users/service.ts`
+- Added: `src/modules/reviews/{types,validation,repository,service,controller,routes}.ts`, `tests/m4.test.ts`
+
+**Client (`F:\assignment\bechedaw\bechedaw-client`)**
+- Modified: `src/app/layout.tsx`, `src/app/(public)/page.tsx`, `src/app/dashboard/user/page.tsx`, `src/components/layout/Navbar.tsx`, `src/components/listings/ListingCard.tsx`, `src/lib/api.ts`, `src/services/listings.ts`, `src/types/index.ts`
+- Added: `src/components/wishlist/WishlistProvider.tsx`, `src/lib/view-session.ts`, `src/services/reviews.ts`, `src/components/listings/{ListingDetailView,WishlistToggleButton}.tsx`, `src/app/(public)/listings/[id]/page.tsx`, `src/app/dashboard/user/wishlist/page.tsx`, `src/components/home/{Reveal,PopularCategories,Testimonials}.tsx`
+
+### Verification
+
+| Check | Command | Result |
+| :--- | :--- | :--- |
+| Server typecheck | `npm run typecheck` (in `bechedaw-server`) | ✅ pass |
+| Server tests | `npm test` | ✅ 8 files, 59 tests passed (`health`, `validate`, `verifyJwt`, `rbac`, `auth`, `m2`, `m3`, `m4`) |
+| Server build | `npm run build` | ✅ pass |
+| Client lint | `npm run lint` (in `bechedaw-client`) | ✅ 0 errors, 0 warnings |
+| Client typecheck | `npx tsc --noEmit` | ✅ pass |
+| Client production build | `npm run build` | ✅ pass, 30 routes generated/prerendered (added `/listings/[id]` Partial Prerender with Suspense, `/dashboard/user/wishlist`) |
+| Live M4 smoke test | Temporary `m4-smoke.mjs` ran server on port 5055 with `BACKEND_URL=http://localhost:5055`, `MONGODB_DB_NAME=bechedaw-m4-smoke` (139 assertions), then stopped server and dropped temp DB; script removed | ✅ all assertions passed |
+
+Live smoke coverage:
+- Public pagination: 6 approved listings across 3 pages at `limit=2`, pages disjoint and complete (≥2 paginated pages purely via backend).
+- Wishlist guards/validation: unauthenticated `401`, admin `403`, invalid listing id `400`, unknown valid id `404`, invalid page/limit `400`.
+- Wishlist add/list/count: six adds increment `wishlistCount` 1→6; duplicate add idempotent; default limit 12; `limit=2` pages disjoint; profile `wishlistCount` = 6.
+- BR-001 wishlist visibility: deactivating category hides saved listing and drops count (6→5); suspended seller drops to 4; reactivating restores 6; banned seller drops to 2; deactivating primary category leaves 1; restoring all returns 6; hidden add/remove never changes visible count.
+- Removal: DELETE returns updated count, duplicate/unknown delete idempotent, list excludes removed item, re-add restores count.
+- Detail/views: public detail returns listing + public seller (no email) + category; first session view → 1, repeat same `X-View-Session` → 1, new session → 2, owner view excluded.
+- Testimonials: empty initially; seeded 3/4/5-star reviews returns only ≥4 sorted newest first; `limit=2`; `limit=13`, `limit=0`, `limit=abc` rejected `400`.
+
+### Environment & test instructions
+
+- Server `.env` still needs `MONGODB_URI`, `BETTER_AUTH_SECRET`, and matching `BACKEND_URL`/`FRONTEND_URL` for JWT issuer/audience; live smoke used `PORT=5055`, `BACKEND_URL=http://localhost:5055`, `MONGODB_DB_NAME=bechedaw-m4-smoke`, and did not touch the user’s dev server on port 5000.
+- For future live tests: use a throwaway `MONGODB_DB_NAME`, drop it afterwards, and stop only the temporary server process. No Cloudinary upload was required for M4 smoke (listing image URL placeholder used); M2/M3 upload paths remain verified separately.
+- Client uses `optionalAuth` for public detail/view calls; keep `authenticated: false` for anonymous-only endpoints.
+- Next.js 16.3 with `cacheComponents`: `/listings/[id]` page wraps `ListingDetailView` (`useParams`, `useRouter`, auth hooks) in `<Suspense>` with `ListingDetailSkeleton` fallback to satisfy prerender blocking checks.
+- Manual browser checks recommended: home CTAs/anchors, popular categories links, testimonials after seeding reviews, `ListingCard` link + wishlist heart as guest/user/admin, detail page gallery/view participation/wishlist toggle/Buy Now disabled states, `/dashboard/user/wishlist` pagination/empty/removal, navbar links desktop/mobile, dashboard live count.
+
+### Known limitations & follow-ups
+
+- **Not browser-automated:** verified via server tests, client lint/typecheck/build and live API smoke; interactive UI flows remain manual (no browser automation dependency installed).
+- **Testimonials are empty until M6 review creation exists:** endpoint is live and tested with seeded reviews, but no buyer-created reviews until completed-order review APIs/UI are implemented in M6; UI shows an empty state until then.
+- **Reviews/trust:** trust score uses existing seller fields; review submission, uniqueness/order checks, admin delete and rating recalculation remain M6.
+- **Checkout/orders:** Buy Now is intentionally a non-purchasing state/placeholder; checkout, 15-minute lock, SSLCommerz and order creation remain M5.
+- **View dedupe is in-process memory:** resets on restart and is per-process; acceptable for current single-process scope, revisit with M7/M8 scaling or analytics work.
+- **Notifications remain persisted only:** read/list APIs and bell UI remain M7.
+- **Resend email delivery unverified** without a working `RESEND_API_KEY`.
+- **Docs naming discrepancy persists:** `AGENTS.md` references `docs/10-progress-log.md` and `docs/09-technical-decisions.md`, while actual docs are unnumbered and decisions are recorded here; no silent renaming was done.
+- **Roadmap pacing:** cumulative totals after M4 feature commits are client 14 / server 9 (this docs commit brings client to 15); roadmap targets are client 13 / server 9. M4 commits are client `4cffabe`, `e33bd3e`, `f9095cd`, `74d010c` plus this docs commit, and server `29766ce`, `2ac5dd3`, `3c7528a`, `18c411c`, `16f5366`.
+
+---
+
 ## 2026-12-23 — Milestone M3: Listings & Moderation
 
 **Status:** Implemented and verified with server unit tests, client static checks/build, and a live API smoke test against a dedicated throwaway database (`bechedaw-m3-smoke`, dropped afterwards) with a real Cloudinary public image upload.
