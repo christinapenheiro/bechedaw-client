@@ -17,7 +17,6 @@ import {
   Tag,
   TriangleAlert,
 } from "lucide-react";
-import { toast } from "sonner";
 import { WishlistToggleButton } from "@/components/listings/WishlistToggleButton";
 import { Button } from "@/components/ui/button";
 import { ApiClientError } from "@/lib/api";
@@ -246,7 +245,8 @@ export function ListingDetailView() {
         ? "Unavailable"
         : "Buy Now";
 
-  let buyHint = "Checkout and BDT payment arrive in Milestone 5.";
+  let buyHint =
+    "Reserve this item for 15 minutes and pay securely in BDT via SSLCommerz.";
   if (isOwner) {
     buyHint = "You can't buy your own listing.";
   } else if (isSold) {
@@ -263,11 +263,11 @@ export function ListingDetailView() {
     if (buyDisabled) return;
     if (!sessionUser) {
       router.push(
-        `/login?redirect=${encodeURIComponent(`/listings/${listing.id}`)}`
+        `/login?redirect=${encodeURIComponent(`/checkout/${listing.id}`)}`
       );
       return;
     }
-    toast.info("Secure checkout with BDT payment arrives in Milestone 5.");
+    router.push(`/checkout/${listing.id}`);
   }
 
   const sellerDisplayName = seller?.businessName ?? seller?.name ?? "Bechedaw seller";
