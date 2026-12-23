@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import {
+  ArrowRight,
   BadgeCheck,
   Heart,
   LayoutDashboard,
@@ -12,6 +13,7 @@ import {
 } from "lucide-react";
 import { RequireAuth, useAuthProfile } from "@/components/auth/RequireAuth";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
+import { useWishlist } from "@/components/wishlist/WishlistProvider";
 import { formatDate } from "@/lib/utils";
 import type { Role } from "@/types";
 
@@ -27,6 +29,8 @@ export default function UserDashboardPage() {
 
 function UserOverview() {
   const { profile } = useAuthProfile();
+  const { count } = useWishlist();
+  const wishlistCount = count ?? profile.wishlistCount;
 
   return (
     <>
@@ -50,14 +54,23 @@ function UserOverview() {
           </p>
           <p className="mt-1 text-xs text-muted">Member since {formatDate(profile.createdAt)}</p>
         </div>
-        <div className="rounded-3xl border border-border bg-card p-5 shadow-sm">
+        <Link
+          href="/dashboard/user/wishlist"
+          className="group rounded-3xl border border-border bg-card p-5 shadow-sm transition-colors hover:border-primary/40 hover:bg-primary/[0.03] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
+        >
           <p className="text-xs font-semibold uppercase tracking-wider text-muted">Wishlist</p>
           <p className="mt-2 flex items-center gap-2 text-xl font-bold text-foreground">
             <Heart className="h-5 w-5 text-primary" aria-hidden="true" />
-            {profile.wishlistCount} saved {profile.wishlistCount === 1 ? "item" : "items"}
+            {wishlistCount} saved {wishlistCount === 1 ? "item" : "items"}
           </p>
-          <p className="mt-1 text-xs text-muted">Wishlist browsing arrives in Milestone 4</p>
-        </div>
+          <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary">
+            Open your wishlist
+            <ArrowRight
+              className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
+              aria-hidden="true"
+            />
+          </p>
+        </Link>
         <div className="rounded-3xl border border-border bg-card p-5 shadow-sm">
           <p className="text-xs font-semibold uppercase tracking-wider text-muted">Orders</p>
           <p className="mt-2 flex items-center gap-2 text-xl font-bold text-foreground">
@@ -100,6 +113,23 @@ function UserOverview() {
                 {profile.role === "seller"
                   ? "Manage your seller profile and listings."
                   : "Discover pre-owned goods from the community."}
+              </span>
+            </span>
+          </Link>
+          <Link
+            href="/dashboard/user/wishlist"
+            className="group flex items-start gap-4 rounded-3xl border border-border bg-card p-5 shadow-sm transition-colors hover:border-primary/40 hover:bg-primary/[0.03] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
+          >
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
+              <Heart className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <span>
+              <span className="block text-sm font-semibold text-foreground">
+                My wishlist
+              </span>
+              <span className="mt-1 block text-sm leading-relaxed text-muted">
+                Review saved items, compare BDT prices, and remove items you no
+                longer need.
               </span>
             </span>
           </Link>

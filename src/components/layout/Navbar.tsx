@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   ChevronDown,
+  Heart,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -100,6 +101,7 @@ export function Navbar() {
 
   const profilePath = `/dashboard/${role}/profile`;
   const ordersPath = "/dashboard/user/orders";
+  const wishlistPath = "/dashboard/user/wishlist";
   const listingsPath = "/dashboard/seller/listings";
 
   return (
@@ -197,12 +199,20 @@ export function Navbar() {
                       />
                     ) : null}
                     {role !== "admin" ? (
-                      <MenuLink
-                        href={ordersPath}
-                        icon={<Package className="h-4 w-4" aria-hidden="true" />}
-                        label="My Orders"
-                        onSelect={() => setMenuOpen(false)}
-                      />
+                      <>
+                        <MenuLink
+                          href={wishlistPath}
+                          icon={<Heart className="h-4 w-4" aria-hidden="true" />}
+                          label="My Wishlist"
+                          onSelect={() => setMenuOpen(false)}
+                        />
+                        <MenuLink
+                          href={ordersPath}
+                          icon={<Package className="h-4 w-4" aria-hidden="true" />}
+                          label="My Orders"
+                          onSelect={() => setMenuOpen(false)}
+                        />
+                      </>
                     ) : null}
                     {role === "user" ? (
                       <MenuLink
@@ -337,12 +347,20 @@ export function Navbar() {
                       />
                     ) : null}
                     {role !== "admin" ? (
-                      <MenuLink
-                        href={ordersPath}
-                        icon={<Package className="h-4 w-4" aria-hidden="true" />}
-                        label="My Orders"
-                        onSelect={() => setMobileOpen(false)}
-                      />
+                      <>
+                        <MenuLink
+                          href={wishlistPath}
+                          icon={<Heart className="h-4 w-4" aria-hidden="true" />}
+                          label="My Wishlist"
+                          onSelect={() => setMobileOpen(false)}
+                        />
+                        <MenuLink
+                          href={ordersPath}
+                          icon={<Package className="h-4 w-4" aria-hidden="true" />}
+                          label="My Orders"
+                          onSelect={() => setMobileOpen(false)}
+                        />
+                      </>
                     ) : null}
                     {role === "user" ? (
                       <MenuLink
