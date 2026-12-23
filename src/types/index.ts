@@ -229,3 +229,19 @@ export interface ListingPayload {
   location: ListingLocation;
   quantity?: number;
 }
+
+export interface ShippingAddress {
+  recipientName: string;
+  phone: string;
+  address: string;
+  city: string;
+}
+
+/** Response of `POST /api/v1/payments/checkout/initiate`. */
+export interface CheckoutSession {
+  paymentUrl: string;
+  transactionId: string;
+  amount: number;
+  currency: string;
+  expiresAt: string;
+}
