@@ -110,6 +110,11 @@ export interface ApiFetchOptions extends Omit<RequestInit, "body"> {
   body?: unknown;
   /** Set to false for public endpoints (defaults to true). */
   authenticated?: boolean;
+  /**
+   * When `authenticated` is true, send a JWT if a session exists but allow
+   * anonymous requests instead of failing with 401 when no token is available.
+   */
+  optionalAuth?: boolean;
 }
 
 async function parseEnvelope(response: Response): Promise<unknown> {
@@ -131,7 +136,7 @@ export async function apiFetch<T, M = undefined>(
   path: string,
   options: ApiFetchOptions = {}
 ): Promise<ApiSuccessEnvelope<T, M>> {
-  const { body, authenticated = true, headers, ...init } = options;
+  const { body, authenticated = true, optionalAuth = false, headers, ...init } = options;
   const url = path.startsWith("http") ? path : `${API_URL}${path}`;
 
   async function runRequest(token: string | null): Promise<Response> {
@@ -163,7 +168,7 @@ export async function apiFetch<T, M = undefined>(
   let token: string | null = null;
   if (authenticated) {
     token = await fetchAccessToken();
-    if (!token) {
+    if (!token && !optionalAuth) {
       throw new ApiClientError(
         401,
         "UNAUTHORIZED",

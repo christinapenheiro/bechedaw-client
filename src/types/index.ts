@@ -208,6 +208,17 @@ export interface ListingDetail {
   category: ListingCategorySummary | null;
 }
 
+export interface Review {
+  id: string;
+  orderId: string;
+  reviewerId: string;
+  sellerId: string;
+  listingId: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+}
+
 export interface ListingPayload {
   title: string;
   description: string;

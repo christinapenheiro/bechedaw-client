@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api";
+import { getViewSessionId } from "@/lib/view-session";
 import type {
   AdminListing,
   ListingApprovalStatus,
@@ -88,7 +89,18 @@ export async function fetchFeaturedListings(limit = 8): Promise<ListingCardData[
 export async function fetchListingDetail(id: string): Promise<ListingDetail> {
   const response = await apiFetch<ListingDetail>(
     `/api/v1/listings/${encodeURIComponent(id)}`,
-    { authenticated: false }
+    { optionalAuth: true }
+  );
+  return response.data;
+}
+
+export async function recordListingView(id: string): Promise<{ views: number }> {
+  const headers = new Headers();
+  const sessionId = getViewSessionId();
+  if (sessionId) headers.set("X-View-Session", sessionId);
+  const response = await apiFetch<{ views: number }>(
+    `/api/v1/listings/${encodeURIComponent(id)}/view`,
+    { method: "POST", headers, optionalAuth: true }
   );
   return response.data;
 }
