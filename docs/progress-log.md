@@ -5,6 +5,87 @@
 
 ---
 
+## 2026-12-25 — Milestone M5: SSLCommerz Checkout, 15-Minute Lock & Verified Order Creation
+
+**Status:** Implemented and verified with server unit tests, a real-database integration test against a mocked SSLCommerz Validation API, a live API smoke test against a dedicated throwaway database (`bechedaw-m5-smoke`, dropped afterwards), client static checks/production build, and a production server route reachability check.
+**Not yet verified:** interactive browser/UI flows (no browser automation dependency installed; manual responsive UI review pending), a real hosted SSLCommerz sandbox payment completed by hand (the live smoke test confirms real sandbox session creation and rejects spoofed/invalid callbacks; completing the hosted checkout form requires an interactive browser), and real Resend contact email delivery (still requires a working `RESEND_API_KEY`).
+
+### Scope delivered
+
+| Area | Server (`bechedaw-server`) | Client (`bechedaw-client`) |
+| :--- | :--- | :--- |
+| Checkout Initiate (`FR-034`–`FR-036`, `BR-008`, `VAL-006`) | `POST /api/v1/payments/checkout/initiate` (`verifyJwt` + active user + role `user`/`seller`). Validates `listingId` and `shippingAddress` (`recipientName`, BD mobile `phone`, `address`, `city`); non-strict top-level Zod schema strips client-supplied `amount`/`price`/`total_amount` fields. Rejects own listing (`400 CANNOT_BUY_OWN_LISTING`), non-public/missing listings (`404 LISTING_NOT_FOUND`), sold/out-of-stock/inactive listings (`409 LISTING_UNAVAILABLE`), active reservations by another buyer (`409 LISTING_RESERVED`). Atomically acquires a 15-minute lock (`reservedBy`/`reservedUntil`) and inserts a `pending` payment intent (`TXN-<ObjectId hex>`, DB price, `currency: "BDT"`, `method: "sslcommerz"`, shipping snapshot) inside a transaction; then initializes the SSLCommerz session. Gateway init failure marks payment `failed` and releases its own lock, returning a safe `502`/`503`. Returns `201 { paymentUrl, transactionId, amount, currency: "BDT", expiresAt }`. Expired locks are taken over. | `/checkout/[listingId]` under `RequireAuth` (`user`/`seller` only); loads live listing detail (authoritative BDT price, seller, category, location, condition) with loading skeleton/retry/not-found states; shows own-listing, sold, and unavailable states without a payment form. Shipping form uses RHF + Zod (`checkoutSchema`, mirrored BD phone rule), prefilled from the live profile where available, maps server field errors, shows friendly inline/toast messages for reserved/unavailable/own-listing/gateway errors, and redirects the browser to the returned SSLCommerz `paymentUrl` with lock/escrow explanations. Never sends or displays a client-calculated price. |
+| SSLCommerz Callbacks (`FR-037`–`FR-039`, `AC-005`) | `POST /api/v1/payments/sslcommerz/{success,fail,cancel,ipn}` gateway-facing routes (no JWT). `success`: malformed payload redirects `302` to `/checkout/fail`; callback amount must strictly match the pending payment's DB amount; calls the SSLCommerz Validation API server-side; accepts only `VALID`/`VALIDATED` with matching `tran_id`, `BDT` currency, matching amount and (when returned) matching `val_id`. Rejections log a warning, mutate nothing and redirect `302` to `/checkout/fail` with safe reasons. `ipn`: same verification/finalization, `200 { received: true }` on success, `400 PAYMENT_VERIFICATION_FAILED` for invalid/unknown/non-pending. `fail`/`cancel`: validate `tran_id`; unknown `tran_id` → `404 PAYMENT_NOT_FOUND`; pending payments are conditionally marked `failed`/`cancelled` and their own lock is released in a transaction; already-paid payments redirect to success and are never downgraded; redirects `302` to frontend `/checkout/fail` or `/checkout/cancel`. Unknown success `tran_id` redirects to fail with `unknown_transaction`. | Shared `/checkout` layout (Navbar/Footer). `/checkout/success` displays confirmation, order/transaction reference, `Paid`/`Confirmed`/`Held` badges, next steps, and links to My Orders/Browse; missing order reference shows a safe "couldn't find an order reference" state. `/checkout/fail` maps redirect reasons (`payment_failed`, `verification_failed`, `invalid_callback`, `unknown_transaction`, `amount_mismatch`, `payment_not_completed`, `verification_unavailable`, `processing_error`, `order_missing`) to friendly guidance and support references, with retry/listings links. `/checkout/cancel` explains cancellation, lock release, and retry. Status views render safely without authentication and treat query params as display-only references. |
+| Verified Order Creation (`FR-038`, `FR-039`) | On verified payment, a MongoDB transaction re-fetches the payment, conditionally marks it `paid` (storing `gatewayValId`, `gatewayBankTranId`, and a whitelisted/sanitized gateway response without secrets or card numbers), consumes listing stock (`$inc quantity: -1`, clears lock, marks `sold` when quantity reaches 0), and inserts the order (`orderNumber` `BCH-<UTC year>-<8 hex>`, item/shipping snapshots, `amount`, `currency: "BDT"`, 0% commission from env, `status: "confirmed"`, `paymentStatus: "paid"`, `escrowStatus: "held"`, both delivery confirmations `false`, `refundRequest: { status: "none" }`). Creates persistent notifications for buyer (`payment_success`) and seller (`order_placed`) in the same transaction. Duplicate/concurrent callbacks return the existing order (`alreadyProcessed`) and never create extra orders/notifications. Listing unavailable at finalization aborts the transaction; no half-written paid-without-order state remains. | `/checkout/success`, `/checkout/fail`, `/checkout/cancel` pages with route metadata and Suspense fallbacks. |
+| Buy Now Wiring & Placeholder Cleanup | — | `ListingDetailView` Buy Now now routes guests to `/login?redirect=/checkout/[listingId]` (preserving the checkout target through login/register) and authenticated buyers to `/checkout/[listingId]`; keeps disabled states/copy for owner, sold, unavailable, and admin; removes the M5 placeholder toast. `/dashboard/user/orders` placeholder copy/test spinner replaced with accurate empty-state copy and Browse/Home links. |
+| Tests | New `tests/m5.test.ts` (validation/stripping, BD phone formats, callback schemas, amount parsing, Validation API checks, sanitizer whitelist, frontend redirect URL encoding). | No client test runner installed; lint, `tsc`, and production build cover static/type integrity. |
+
+### Key implementation details
+
+**Server**
+- `src/config/sslcommerz.ts` + `src/types/sslcommerz-lts.d.ts`: isolated `sslcommerz-lts` adapter (`initiateSslcommerzSession`, `validateSslcommerzTransaction`) with 15s timeout, `https` `*.sslcommerz.com` gateway URL validation, safe `503 PAYMENT_GATEWAY_NOT_CONFIGURED` / `502 PAYMENT_GATEWAY_ERROR` mapping, no secret logging.
+- `src/modules/payments/validation.ts`, `types.ts`, `verification.ts`, `repository.ts`, `service.ts`, `controller.ts`, `routes.ts`: checkout, callback, verification, persistence, and DTO/Document types. Addresses come from `env.BACKEND_URL` and redirects to `env.FRONTEND_URL` with encoded query params (no open redirects).
+- `src/modules/listings/repository.ts`: added `acquireListingCheckoutLock`, `releaseListingCheckoutLock`, `consumeListingForVerifiedOrder`; `findCategoriesByIds` accepts an optional session so order category snapshots are created inside the finalization transaction.
+- `src/app.ts`: mounted `paymentsRouter` at `/api/v1/payments`.
+- Callback controller catches unexpected success-processing errors and still redirects `302` to the fail page rather than leaking JSON/stack traces; IPN errors propagate through the central error handler.
+
+**Client**
+- `src/schemas/checkout.ts`: Zod shipping schema (name/address/city lengths + BD phone regex matching the server).
+- `src/services/payments.ts`, `src/types/index.ts`: typed `initiateCheckout` client and `ShippingAddress`/`CheckoutSession` types.
+- `src/components/checkout/CheckoutView.tsx`: invoice-style checkout with order summary, RHF shipping form, lock/escrow/pricing notes, server error mapping, and SSLCommerz redirect.
+- `src/components/checkout/CheckoutResultCard.tsx`, `CheckoutResultViews.tsx`: shared result shell plus success/fail/cancel views with reason mapping and validated listing links.
+- `src/app/checkout/{layout.tsx,[listingId]/page.tsx,success/page.tsx,fail/page.tsx,cancel/page.tsx}`: public-shell layout, metadata, Suspense boundaries.
+- `src/components/listings/ListingDetailView.tsx`, `src/app/dashboard/user/orders/page.tsx`: Buy Now integration and placeholder cleanup.
+
+### Technical decisions recorded
+
+1. **Server-authoritative pricing and locking:** checkout accepts only `listingId` + `shippingAddress`; any client price/amount/currency fields are stripped and ignored. The payment intent, lock check, and price snapshot use the live MongoDB listing record; the lock is atomically acquired and released only for the owning buyer.
+2. **Gateway verification is mandatory and strict:** a successful callback or IPN is trusted only after the SSLCommerz Validation API returns `VALID`/`VALIDATED` with matching `tran_id`, `currency === "BDT"`, amount matching both the callback amount and the stored payment amount, and matching `val_id` when present. Stored gateway responses are whitelisted (`sanitizeGatewayResponse`) to avoid persisting secrets/card data.
+3. **Idempotent, atomic finalization:** paid payments with an existing order are returned without mutation; order creation, stock consumption, lock clearing, payment status update, and buyer/seller notifications happen in one transaction with unique indexes on `payments.transactionId`, `orders.paymentId`, and `orders.orderNumber`. Concurrent/replayed callbacks create exactly one order and notification pair.
+4. **Failure semantics:** fail/cancel callbacks never downgrade a paid payment; pending payments become `failed`/`cancelled` and release the lock. Invalid/tampered success/IPN requests create no order and leave payment/listing state unchanged. If the gateway validation service is unavailable, no order is created and the buyer is told to avoid paying again before contacting support.
+5. **Deferred to M7 — payment history/admin transaction endpoints:** `GET /api/v1/payments/my-history` and `GET /api/v1/admin/transactions` (FR-040 dashboards) are listed in `api_specification.md` §7 but belong to the M7 dashboards/transactions UI scope; BE-012 and FE-011 cover checkout/callbacks only. Their validation schemas and DTOs were intentionally not shipped in M5 and are deferred to M7. This is recorded here rather than silently ignored.
+6. **Status pages are display-only references:** until the M6 Orders module provides order lookup, `/checkout/success` and the fail/cancel pages display verified redirect query parameters (order/transaction references and reason) without claiming to query an order; no state changes happen client-side, and no order API contract was invented. Manual URL tampering only changes what a user sees locally, never server data.
+7. **Scope boundaries:** seller shipping/dual delivery confirmation, escrow release, admin override, SSLCommerz Refund API, reviews, full order-management UIs, notification UI, and analytics remain M6–M8. Admin accounts cannot initiate checkout (`403 FORBIDDEN`); sellers may buy other sellers' listings but not their own.
+
+### Files changed / added
+
+**Server (`F:\assignment\bechedaw\bechedaw-server`)**
+- Modified: `src/app.ts`, `src/modules/listings/repository.ts`
+- Added: `src/config/sslcommerz.ts`, `src/types/sslcommerz-lts.d.ts`, `src/modules/payments/{validation,types,verification,repository,service,controller,routes}.ts`, `tests/m5.test.ts`
+
+**Client (`F:\assignment\bechedaw\bechedaw-client`)**
+- Modified: `src/types/index.ts`, `src/components/listings/ListingDetailView.tsx`, `src/app/dashboard/user/orders/page.tsx`
+- Added: `src/schemas/checkout.ts`, `src/services/payments.ts`, `src/components/checkout/{CheckoutView,CheckoutResultCard,CheckoutResultViews}.tsx`, `src/app/checkout/{layout.tsx,[listingId]/page.tsx,success/page.tsx,fail/page.tsx,cancel/page.tsx}`
+
+### Verification
+
+| Check | Command | Result |
+| :--- | :--- | :--- |
+| Server typecheck | `npm run typecheck` (in `bechedaw-server`) | ✅ pass |
+| Server tests | `npm test` | ✅ 9 files, 69 tests passed (existing 8 files/59 tests + new `m5.test.ts`/10 tests) |
+| Server build | `npm run build` | ✅ pass |
+| Live M5 API smoke | Temporary `tmp-m5-smoke.mjs` ran server on port 5055 with `MONGODB_DB_NAME=bechedaw-m5-smoke`, `BACKEND_URL=http://localhost:5055` (real SSLCommerz sandbox init, real MongoDB transactions, 74 assertions): auth/RBAC/own/admin/unapproved/sold guards; authoritative DB price despite tampered fields; 15-min lock metadata; second buyer `409 LISTING_RESERVED`; fail/cancel release locks and idempotent replays; concurrent qty-1 race produced exactly one `201` and one `409`; tampered amount/fake `val_id` callbacks redirected to fail/IPN `400` with zero orders/state change; unknown transactions `404` (fail/cancel/success redirect); expired lock takeover; zero orders created without verified payment. Temp DB dropped and script removed. | ✅ 74/74 assertions passed |
+| Mocked gateway real-DB integration test | Temporary `tests/__m5_integration.test.ts` (removed after run; `validateSslcommerzTransaction` mocked, real MongoDB transactions/indexes): verified success created exactly one paid payment + confirmed order (snapshots, 0% commission, escrow held, listing sold, both notifications) and replayed success/IPN idempotently; two concurrent verified callbacks deduped to one order/notification pair; tampered/invalid success & IPN created no orders/notifications and left state unchanged; fail/cancel handling, unknown `tran_id` `404`, paid payment never downgraded; unavailable listing finalization aborted the transaction (payment stayed `pending`, no order/notification). | ✅ 5/5 tests passed |
+| Client lint | `npm run lint` (in `bechedaw-client`) | ✅ 0 errors, 0 warnings |
+| Client typecheck | `npx tsc --noEmit` | ✅ pass |
+| Client production build | `npm run build` | ✅ pass, 34 routes (added `/checkout/[listingId]`, `/checkout/success`, `/checkout/fail`, `/checkout/cancel`) |
+| Client route reachability | `next start -p 3099` + HTTP GET for all four checkout routes (with query params), `/dashboard/user/orders`, `/listings/[id]`, `/` | ✅ all `200` (temporary production server stopped afterwards) |
+
+### Commits (granular M5)
+
+- **Server (3):** `107a234` `feat(config): add SSLCommerz gateway adapter with validation and timeouts`; `6946071` `feat(payments): add checkout lock, verified callbacks and idempotent order creation`; `f8443b9` `test(m5): cover checkout validation, gateway verification and redirect rules`. Running server total: **12 commits** (≥12 requirement met).
+- **Client (3 code + this docs commit):** `5028a8b` `feat(payments): add checkout API client, schema and shared types`; `5c24e23` `feat(checkout): add checkout page and SSLCommerz result pages`; `5e566ea` `feat(listings): wire Buy Now to checkout and refresh orders placeholder`; plus this docs entry. Running client total: **19 commits** after this entry (M5 roadmap target ≥15 met; final ≥20 will be reached in M6+).
+
+### Known limitations / follow-ups
+
+- **Manual sandbox checkout still required:** the hosted SSLCommerz checkout page (card/mobile banking flow) needs an interactive browser, which was not added as a dependency. Real init returns a valid sandbox `GatewayPageURL`; success finalization was covered via mocked Validation API on real DB, and tampered/fake validation IDs against the live sandbox API were rejected without creating orders.
+- **M6:** Orders module (buyer/seller order pages, shipping/delivery dual confirmation, escrow release, reviews, admin override/refund) will also provide the order-details target for success notifications.
+- **M7:** `GET /api/v1/payments/my-history`, `GET /api/v1/admin/transactions`, payment/transaction dashboards, notification UI, and admin governance remain deferred as above.
+- **Email:** real Resend contact delivery remains blocked on a working `RESEND_API_KEY`.
+- **Client tests:** no client test runner is installed; coverage for client forms is via Zod/schema parity with server tests, static checks, and build.
+
+---
+
 ## 2026-12-23 — Milestone M4: Discovery, Listing Details, Wishlist & Home Storefront
 
 **Status:** Implemented and verified with server unit tests, client static checks/build, and a live API smoke test against a dedicated throwaway database (`bechedaw-m4-smoke`, dropped afterwards).
