@@ -103,12 +103,15 @@ export function CheckoutSuccessView() {
       description="We verified your BDT payment with SSLCommerz and created your order. The item is now marked sold to other buyers."
       actions={
         <>
-          <Link href="/dashboard/user/orders" className={RESULT_PRIMARY_ACTION}>
-            View my orders
+          <Link
+            href={`/dashboard/user/orders/${encodeURIComponent(orderId)}`}
+            className={RESULT_PRIMARY_ACTION}
+          >
+            View order details
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
-          <Link href="/browse" className={RESULT_SECONDARY_ACTION}>
-            Browse more listings
+          <Link href="/dashboard/user/orders" className={RESULT_SECONDARY_ACTION}>
+            All my orders
           </Link>
         </>
       }
