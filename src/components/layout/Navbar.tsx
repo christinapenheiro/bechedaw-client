@@ -9,10 +9,13 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageSquareQuote,
   Package,
   Search,
   ShieldCheck,
+  ShoppingBag,
   Store,
+  Truck,
   UserRound,
   X,
 } from "lucide-react";
@@ -101,8 +104,11 @@ export function Navbar() {
 
   const profilePath = `/dashboard/${role}/profile`;
   const ordersPath = "/dashboard/user/orders";
+  const reviewsPath = "/dashboard/user/reviews";
   const wishlistPath = "/dashboard/user/wishlist";
   const listingsPath = "/dashboard/seller/listings";
+  const salesPath = "/dashboard/seller/sales";
+  const purchasesPath = "/dashboard/seller/purchases";
 
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/85">
@@ -191,12 +197,26 @@ export function Navbar() {
                       onSelect={() => setMenuOpen(false)}
                     />
                     {role === "seller" ? (
-                      <MenuLink
-                        href={listingsPath}
-                        icon={<Package className="h-4 w-4" aria-hidden="true" />}
-                        label="My Listings"
-                        onSelect={() => setMenuOpen(false)}
-                      />
+                      <>
+                        <MenuLink
+                          href={listingsPath}
+                          icon={<Package className="h-4 w-4" aria-hidden="true" />}
+                          label="My Listings"
+                          onSelect={() => setMenuOpen(false)}
+                        />
+                        <MenuLink
+                          href={salesPath}
+                          icon={<Truck className="h-4 w-4" aria-hidden="true" />}
+                          label="My Sales"
+                          onSelect={() => setMenuOpen(false)}
+                        />
+                        <MenuLink
+                          href={purchasesPath}
+                          icon={<ShoppingBag className="h-4 w-4" aria-hidden="true" />}
+                          label="My Purchases"
+                          onSelect={() => setMenuOpen(false)}
+                        />
+                      </>
                     ) : null}
                     {role !== "admin" ? (
                       <>
@@ -210,6 +230,12 @@ export function Navbar() {
                           href={ordersPath}
                           icon={<Package className="h-4 w-4" aria-hidden="true" />}
                           label="My Orders"
+                          onSelect={() => setMenuOpen(false)}
+                        />
+                        <MenuLink
+                          href={reviewsPath}
+                          icon={<MessageSquareQuote className="h-4 w-4" aria-hidden="true" />}
+                          label="My Reviews"
                           onSelect={() => setMenuOpen(false)}
                         />
                       </>
@@ -339,12 +365,26 @@ export function Navbar() {
                       onSelect={() => setMobileOpen(false)}
                     />
                     {role === "seller" ? (
-                      <MenuLink
-                        href={listingsPath}
-                        icon={<Package className="h-4 w-4" aria-hidden="true" />}
-                        label="My Listings"
-                        onSelect={() => setMobileOpen(false)}
-                      />
+                      <>
+                        <MenuLink
+                          href={listingsPath}
+                          icon={<Package className="h-4 w-4" aria-hidden="true" />}
+                          label="My Listings"
+                          onSelect={() => setMobileOpen(false)}
+                        />
+                        <MenuLink
+                          href={salesPath}
+                          icon={<Truck className="h-4 w-4" aria-hidden="true" />}
+                          label="My Sales"
+                          onSelect={() => setMobileOpen(false)}
+                        />
+                        <MenuLink
+                          href={purchasesPath}
+                          icon={<ShoppingBag className="h-4 w-4" aria-hidden="true" />}
+                          label="My Purchases"
+                          onSelect={() => setMobileOpen(false)}
+                        />
+                      </>
                     ) : null}
                     {role !== "admin" ? (
                       <>
@@ -358,6 +398,12 @@ export function Navbar() {
                           href={ordersPath}
                           icon={<Package className="h-4 w-4" aria-hidden="true" />}
                           label="My Orders"
+                          onSelect={() => setMobileOpen(false)}
+                        />
+                        <MenuLink
+                          href={reviewsPath}
+                          icon={<MessageSquareQuote className="h-4 w-4" aria-hidden="true" />}
+                          label="My Reviews"
                           onSelect={() => setMobileOpen(false)}
                         />
                       </>

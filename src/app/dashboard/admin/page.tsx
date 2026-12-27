@@ -73,8 +73,8 @@ export default function AdminDashboardPage() {
         <ComingSoonCard
           icon={<ClipboardList className="h-5 w-5" aria-hidden="true" />}
           title="Orders & transactions"
-          description="Oversee orders, resolve stalled deliveries with manual overrides, and review refund requests."
-          milestone="Milestone 6"
+          description="Oversee orders, resolve stalled deliveries with manual overrides, review refund requests, and moderate reviews. The Admin orders, transactions, and reviews pages are deferred to Milestone 7; the supporting APIs are already in place."
+          milestone="Milestone 7"
         />
       </div>
     </RequireAuth>

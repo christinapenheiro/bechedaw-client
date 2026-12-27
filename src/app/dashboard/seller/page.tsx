@@ -5,18 +5,17 @@ import { useEffect, useState } from "react";
 import {
   ArrowRight,
   BadgeCheck,
-  Clock,
   Package,
   PlusCircle,
+  ShoppingBag,
   Store,
+  Truck,
   UserRound,
 } from "lucide-react";
 import { RequireAuth, useAuthProfile } from "@/components/auth/RequireAuth";
-import {
-  ComingSoonCard,
-  DashboardHeader,
-} from "@/components/dashboard/DashboardHeader";
+import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import { fetchSellerListings } from "@/services/listings";
+import { fetchMySales } from "@/services/orders";
 import type { Role } from "@/types";
 
 const SELLER_ROLES: Role[] = ["seller"];
@@ -34,11 +33,13 @@ function SellerOverview() {
   const [listingTotal, setListingTotal] = useState<number | null>(null);
   const [pendingTotal, setPendingTotal] = useState<number | null>(null);
   const [listingError, setListingError] = useState(false);
+  const [salesTotal, setSalesTotal] = useState<number | null>(null);
+  const [salesError, setSalesError] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
 
-    async function load(): Promise<void> {
+    async function loadListings(): Promise<void> {
       try {
         const [all, pending] = await Promise.all([
           fetchSellerListings({ page: 1, limit: 1 }),
@@ -58,7 +59,20 @@ function SellerOverview() {
       }
     }
 
-    void load();
+    async function loadSales(): Promise<void> {
+      try {
+        const sales = await fetchMySales({ page: 1, limit: 1 });
+        if (cancelled) return;
+        setSalesTotal(sales.meta.total);
+        setSalesError(false);
+      } catch {
+        if (cancelled) return;
+        setSalesError(true);
+      }
+    }
+
+    void loadListings();
+    void loadSales();
     return () => {
       cancelled = true;
     };
@@ -77,6 +91,20 @@ function SellerOverview() {
       : pendingTotal > 0
         ? `${pendingTotal} awaiting admin review`
         : "No listings are awaiting review.";
+
+  const salesLabel = salesError
+    ? "—"
+    : salesTotal === null
+      ? "…"
+      : `${salesTotal} ${salesTotal === 1 ? "sale" : "sales"}`;
+
+  const salesHint = salesError
+    ? "Could not load your sales count right now."
+    : salesTotal === null
+      ? "Loading your sales summary…"
+      : salesTotal === 0
+        ? "Paid orders will appear here for shipping."
+        : "Track shipping, confirmations, and escrow.";
 
   return (
     <>
@@ -126,14 +154,24 @@ function SellerOverview() {
           </p>
           <p className="mt-1 text-xs text-muted">{listingsHint}</p>
         </div>
-        <div className="rounded-3xl border border-border bg-card p-5 shadow-sm">
+        <Link
+          href="/dashboard/seller/sales"
+          className="group rounded-3xl border border-border bg-card p-5 shadow-sm transition-colors hover:border-primary/40 hover:bg-primary/[0.03] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
+        >
           <p className="text-xs font-semibold uppercase tracking-wider text-muted">Sales</p>
           <p className="mt-2 flex items-center gap-2 text-xl font-bold text-foreground">
-            <Clock className="h-5 w-5 text-primary" aria-hidden="true" />
-            0 orders
+            <Truck className="h-5 w-5 text-primary" aria-hidden="true" />
+            {salesLabel}
           </p>
-          <p className="mt-1 text-xs text-muted">Order management arrives in Milestone 6</p>
-        </div>
+          <p className="mt-1 text-xs text-muted">{salesHint}</p>
+          <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary">
+            Manage sales
+            <ArrowRight
+              className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
+              aria-hidden="true"
+            />
+          </p>
+        </Link>
       </section>
 
       <section>
@@ -157,12 +195,41 @@ function SellerOverview() {
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </span>
           </Link>
-          <ComingSoonCard
-            icon={<Package className="h-5 w-5" aria-hidden="true" />}
-            title="Sales and delivery"
-            description="See incoming orders, mark items as shipped, and confirm deliveries to complete orders and release escrow."
-            milestone="Milestone 6"
-          />
+          <Link
+            href="/dashboard/seller/sales"
+            className="group flex flex-col rounded-3xl border border-border bg-card p-6 shadow-sm transition-colors hover:border-primary/40 hover:bg-primary/[0.03] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
+          >
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <Truck className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <h3 className="mt-4 text-base font-bold text-foreground">Sales and delivery</h3>
+            <p className="mt-1.5 flex-1 text-sm leading-relaxed text-muted">
+              See incoming orders, mark items as shipped with courier details,
+              and confirm delivery from your side to complete orders and release
+              escrow.
+            </p>
+            <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-primary underline-offset-4 group-hover:underline">
+              Manage sales
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </span>
+          </Link>
+          <Link
+            href="/dashboard/seller/purchases"
+            className="group flex flex-col rounded-3xl border border-border bg-card p-6 shadow-sm transition-colors hover:border-primary/40 hover:bg-primary/[0.03] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
+          >
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <ShoppingBag className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <h3 className="mt-4 text-base font-bold text-foreground">My purchases</h3>
+            <p className="mt-1.5 flex-1 text-sm leading-relaxed text-muted">
+              Track items you bought from other sellers, confirm receipt,
+              request refunds, and leave reviews once orders complete.
+            </p>
+            <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-primary underline-offset-4 group-hover:underline">
+              View purchases
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </span>
+          </Link>
         </div>
       </section>
     </>

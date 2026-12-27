@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import {
   ArrowRight,
   BadgeCheck,
   Heart,
   LayoutDashboard,
+  MessageSquareQuote,
   Package,
   ShoppingBag,
   Store,
@@ -15,6 +17,7 @@ import { RequireAuth, useAuthProfile } from "@/components/auth/RequireAuth";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import { useWishlist } from "@/components/wishlist/WishlistProvider";
 import { formatDate } from "@/lib/utils";
+import { fetchMyPurchases } from "@/services/orders";
 import type { Role } from "@/types";
 
 const BUYER_ROLES: Role[] = ["user", "seller"];
@@ -31,6 +34,43 @@ function UserOverview() {
   const { profile } = useAuthProfile();
   const { count } = useWishlist();
   const wishlistCount = count ?? profile.wishlistCount;
+  const [ordersTotal, setOrdersTotal] = useState<number | null>(null);
+  const [ordersError, setOrdersError] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load(): Promise<void> {
+      try {
+        const purchases = await fetchMyPurchases({ page: 1, limit: 1 });
+        if (cancelled) return;
+        setOrdersTotal(purchases.meta.total);
+        setOrdersError(false);
+      } catch {
+        if (cancelled) return;
+        setOrdersError(true);
+      }
+    }
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const ordersLabel = ordersError
+    ? "—"
+    : ordersTotal === null
+      ? "…"
+      : `${ordersTotal} ${ordersTotal === 1 ? "order" : "orders"}`;
+
+  const ordersHint = ordersError
+    ? "Could not load your order count right now."
+    : ordersTotal === null
+      ? "Loading your order summary…"
+      : ordersTotal === 0
+        ? "Completed checkouts will appear here."
+        : "Track deliveries, confirmations, and refunds.";
 
   return (
     <>
@@ -71,14 +111,24 @@ function UserOverview() {
             />
           </p>
         </Link>
-        <div className="rounded-3xl border border-border bg-card p-5 shadow-sm">
+        <Link
+          href="/dashboard/user/orders"
+          className="group rounded-3xl border border-border bg-card p-5 shadow-sm transition-colors hover:border-primary/40 hover:bg-primary/[0.03] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
+        >
           <p className="text-xs font-semibold uppercase tracking-wider text-muted">Orders</p>
           <p className="mt-2 flex items-center gap-2 text-xl font-bold text-foreground">
             <Package className="h-5 w-5 text-primary" aria-hidden="true" />
-            0 orders
+            {ordersLabel}
           </p>
-          <p className="mt-1 text-xs text-muted">Checkout arrives in Milestone 5</p>
-        </div>
+          <p className="mt-1 text-xs text-muted">{ordersHint}</p>
+          <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary">
+            Open my orders
+            <ArrowRight
+              className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
+              aria-hidden="true"
+            />
+          </p>
+        </Link>
       </section>
 
       <section className="mt-8">
@@ -113,6 +163,39 @@ function UserOverview() {
                 {profile.role === "seller"
                   ? "Manage your seller profile and listings."
                   : "Discover pre-owned goods from the community."}
+              </span>
+            </span>
+          </Link>
+          <Link
+            href="/dashboard/user/orders"
+            className="group flex items-start gap-4 rounded-3xl border border-border bg-card p-5 shadow-sm transition-colors hover:border-primary/40 hover:bg-primary/[0.03] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
+          >
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <Package className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <span>
+              <span className="block text-sm font-semibold text-foreground">
+                My orders
+              </span>
+              <span className="mt-1 block text-sm leading-relaxed text-muted">
+                Mark items as received, request a refund if something goes
+                wrong, and review completed orders.
+              </span>
+            </span>
+          </Link>
+          <Link
+            href="/dashboard/user/reviews"
+            className="group flex items-start gap-4 rounded-3xl border border-border bg-card p-5 shadow-sm transition-colors hover:border-primary/40 hover:bg-primary/[0.03] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
+          >
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-50 text-amber-700">
+              <MessageSquareQuote className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <span>
+              <span className="block text-sm font-semibold text-foreground">
+                My reviews
+              </span>
+              <span className="mt-1 block text-sm leading-relaxed text-muted">
+                See the reviews you have shared after completing orders.
               </span>
             </span>
           </Link>
