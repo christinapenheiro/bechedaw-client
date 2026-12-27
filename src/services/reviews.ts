@@ -1,5 +1,21 @@
 import { apiFetch } from "@/lib/api";
-import type { Review } from "@/types";
+import type { PaginationMeta, Review } from "@/types";
+
+export interface ReviewsPage {
+  items: Review[];
+  meta: PaginationMeta;
+}
+
+export interface MyReviewsQuery {
+  page?: number;
+  limit?: number;
+}
+
+export interface CreateReviewPayload {
+  orderId: string;
+  rating: number;
+  comment: string;
+}
 
 export async function fetchTestimonials(limit = 6): Promise<Review[]> {
   const params = new URLSearchParams();
@@ -9,4 +25,42 @@ export async function fetchTestimonials(limit = 6): Promise<Review[]> {
     { authenticated: false }
   );
   return response.data;
+}
+
+export async function createReview(
+  payload: CreateReviewPayload
+): Promise<Review> {
+  const response = await apiFetch<Review>("/api/v1/reviews", {
+    method: "POST",
+    body: {
+      orderId: payload.orderId,
+      rating: payload.rating,
+      comment: payload.comment.trim(),
+    },
+  });
+  return response.data;
+}
+
+export async function fetchMyReviews(
+  query: MyReviewsQuery = {}
+): Promise<ReviewsPage> {
+  const params = new URLSearchParams();
+  if (query.page !== undefined) params.set("page", String(query.page));
+  if (query.limit !== undefined) params.set("limit", String(query.limit));
+
+  const qs = params.toString();
+  const response = await apiFetch<Review[], PaginationMeta>(
+    `/api/v1/reviews/my-reviews${qs ? `?${qs}` : ""}`
+  );
+  const items = response.data;
+  return {
+    items,
+    meta:
+      response.meta ?? {
+        page: query.page ?? 1,
+        limit: query.limit ?? 20,
+        total: items.length,
+        totalPages: items.length > 0 ? 1 : 0,
+      },
+  };
 }

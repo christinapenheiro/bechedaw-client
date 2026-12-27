@@ -208,6 +208,18 @@ export interface ListingDetail {
   category: ListingCategorySummary | null;
 }
 
+export interface ReviewReviewer {
+  id: string;
+  name: string;
+  image: string | null;
+}
+
+export interface ReviewListing {
+  id: string;
+  title: string;
+  image: string | null;
+}
+
 export interface Review {
   id: string;
   orderId: string;
@@ -217,6 +229,10 @@ export interface Review {
   rating: number;
   comment: string;
   createdAt: string;
+  /** Present on list/public responses that join safe display context. */
+  reviewer?: ReviewReviewer;
+  listing?: ReviewListing | null;
+  orderNumber?: string;
 }
 
 export interface ListingPayload {
@@ -244,4 +260,113 @@ export interface CheckoutSession {
   amount: number;
   currency: string;
   expiresAt: string;
+}
+
+export type OrderStatus =
+  | "confirmed"
+  | "shipped"
+  | "delivered"
+  | "completed"
+  | "cancelled"
+  | "refunded";
+
+export type PaymentStatus =
+  | "pending"
+  | "paid"
+  | "failed"
+  | "cancelled"
+  | "refunded";
+
+export type EscrowStatus = "held" | "released" | "refunded";
+
+export type RefundRequestStatus = "none" | "pending" | "approved" | "rejected";
+
+export interface OrderRefundRequest {
+  status: RefundRequestStatus;
+  reason: string | null;
+  requestedAt: string | null;
+  resolvedBy: string | null;
+  resolvedAt: string | null;
+  adminNote: string | null;
+}
+
+export interface OrderAdminOverride {
+  action: "complete" | "refund";
+  adminId: string;
+  reason: string;
+  overriddenAt: string;
+}
+
+export interface OrderBuyerSummary {
+  id: string;
+  name: string;
+}
+
+export interface OrderSellerSummary {
+  id: string;
+  name: string;
+  businessName: string | null;
+  ratingAverage: number;
+  ratingCount: number;
+}
+
+/** Safe payment projection attached to order responses (no gateway payloads). */
+export interface PaymentSummary {
+  id: string;
+  transactionId: string;
+  orderId: string | null;
+  listingId: string;
+  buyerId: string;
+  sellerId: string;
+  amount: number;
+  currency: "BDT";
+  method: string;
+  status: PaymentStatus;
+  refundRefId: string | null;
+  refundedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OrderItemSnapshot {
+  title: string;
+  image: string;
+  condition: ListingCondition;
+  unitPrice: number;
+  quantity: number;
+  categoryName: string;
+}
+
+/** Order DTO returned by the orders API. */
+export interface Order {
+  id: string;
+  orderNumber: string;
+  paymentId: string;
+  buyerId: string;
+  sellerId: string;
+  listingId: string;
+  itemSnapshot: OrderItemSnapshot;
+  amount: number;
+  commissionRate: number;
+  commissionAmount: number;
+  sellerPayoutAmount: number;
+  currency: "BDT";
+  status: OrderStatus;
+  paymentStatus: "paid" | "refunded";
+  escrowStatus: EscrowStatus;
+  escrowReleasedAt: string | null;
+  sellerConfirmedDelivery: boolean;
+  sellerDeliveredAt: string | null;
+  buyerConfirmedDelivery: boolean;
+  buyerDeliveredAt: string | null;
+  shippingAddress: ShippingAddress;
+  courierName: string | null;
+  trackingNumber: string | null;
+  refundRequest: OrderRefundRequest;
+  adminOverride: OrderAdminOverride | null;
+  createdAt: string;
+  updatedAt: string;
+  buyer: OrderBuyerSummary | null;
+  seller: OrderSellerSummary | null;
+  payment: PaymentSummary | null;
 }
