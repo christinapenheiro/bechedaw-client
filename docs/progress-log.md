@@ -5,6 +5,90 @@
 
 ---
 
+## 2026-12-27 — Milestone M6: Fulfillment, Escrow, Refunds & Reviews (Client FE-012)
+
+**Status:** Implemented and verified with client static checks (`npm run lint`, `npx tsc --noEmit`), a production build, and temporary production route reachability checks. The M6 server counterpart was already implemented, committed, and verified in `bechedaw-server` (`npm run typecheck`, `npm run build`, `npm test -- --run`: 10 files / 83 tests passed; temporary real-DB service integration script: 235 assertions passed against a throwaway database that was dropped afterwards).
+**Not yet verified:** interactive browser/UI flows (no browser automation dependency installed; manual responsive UI review pending), a real hosted SSLCommerz sandbox Refund API approval end-to-end (no Admin refund UI exists yet; the M6 server integration verification used mocked gateway success/failure/throw responses plus real refund-response parsing, and no live refund was issued), and real Resend contact email delivery (still requires a working `RESEND_API_KEY`).
+
+### Scope delivered
+
+| Area | Server (`bechedaw-server`, already committed) | Client (`bechedaw-client`) |
+| :--- | :--- | :--- |
+| Shared types, API services & validation (`FR-041`–`FR-051`) | Order/review DTOs, validation schemas, gateway refund adapter, safe payment summary. | `src/types/index.ts` adds `OrderStatus`, `PaymentStatus`, `EscrowStatus`, `RefundRequestStatus`, `OrderRefundRequest`, `OrderAdminOverride`, `OrderBuyerSummary`, `OrderSellerSummary`, `PaymentSummary`, `OrderItemSnapshot`, full `Order`, and optional safe review enrichment (`reviewer`, `listing`, `orderNumber`). `src/services/orders.ts` wraps `GET /api/v1/orders/my-purchases`, `my-sales`, `:id`, `PATCH :id/ship`, `:id/seller-deliver`, `:id/buyer-deliver`, `POST :id/refund-request`. `src/services/reviews.ts` adds `POST /api/v1/reviews` and `GET /api/v1/reviews/my-reviews` alongside existing testimonials. Zod schemas mirror server limits (`shipOrderSchema` optional trimmed courier/tracking max 100; `refundRequestSchema` trimmed reason 1–1000; `reviewSchema` integer rating 1–5 and trimmed comment 1–1000). |
+| Buyer orders (`FR-041`) | `GET /api/v1/orders/my-purchases` scoped to `buyerId` with status filter/pagination; IDOR-safe `GET /api/v1/orders/:id` for buyer/seller/admin. | `/dashboard/user/orders` (User/Seller) lists purchases with status filters, pagination, loading skeleton, error retry, empty states, and item snapshot cards showing BDT total, order/payment/escrow/refund badges, counterparty name, shipping city/address, next-step hint, and detail link. `/dashboard/user/orders/[id]` (Suspense-wrapped route, `RequireAuth` user/seller) loads the order and shows item snapshot, totals, seller panel commission/payout, timeline, shipping address, dispatch/courier/tracking, both delivery confirmation states, refund/dispute details (request reason, admin note, gateway refund reference, override audit), and safe payment/escrow summary. |
+| Seller sales & delivery (`FR-042`–`FR-046`) | `GET /api/v1/orders/my-sales` (approved seller), `PATCH :id/ship`, `:id/seller-deliver`, `:id/buyer-deliver` with server-side dual-delivery transition and escrow release. | `/dashboard/seller/sales` and `/dashboard/seller/sales/[id]` (`RequireAuth` seller + approved seller). Sales detail renders the seller view: buyer name, shipping address, seller payout/commission, and seller actions. "Mark as shipped" inline panel collects optional courier name/tracking number; "Shipped and Delivered" uses an inline confirmation panel (no modal dependency). Seller delivery confirmation is paused with an explanation while a refund request is pending or after completion/refund; already-confirmed state shows timestamp. `/dashboard/seller/purchases` (approved seller) lists the seller's own purchases via the shared buyer orders list and links to `/dashboard/user/orders/[id]`. |
+| Buyer receipt confirmation & refund requests (`FR-047`–`FR-049`) | `PATCH :id/buyer-deliver` with idempotent dual confirmation, refund-request creation (`POST :id/refund-request`, 200 per API spec §6), and Admin refund decision (`PATCH /api/v1/admin/orders/:id/refund-decision`) calling the SSLCommerz Refund API before DB mutation. | Buyer detail shows "Received / Delivered" inline confirmation; when both confirmations exist the order completes and escrow releases. The confirmation shows its recorded timestamp and is blocked while a refund request is pending. "Request a refund" inline form (validated reason) is offered only when the buyer owns the order, status is `confirmed`/`shipped`/`delivered`, payment/escrow are paid/held, and no pending/approved request exists. Pending state shows an admin-review notice and pauses both parties' delivery confirmations; resolved requests display status, admin note, gateway refund reference, refund date, and any admin override audit. Actions update local state only from the returned `Order` DTO; server field errors map back to the form or show inline alert + toast. |
+| Reviews & trust (`FR-050`, `FR-051`) | `POST /api/v1/reviews` (buyer-only, `completed` order, unique per order, recalcs seller `ratingAverage`/`ratingCount` in one transaction), `GET /api/v1/reviews/my-reviews` (safe listing/orderNumber enrichment), public seller reviews, testimonials, Admin list/delete moderation endpoints. | On completed buyer orders, `/dashboard/user/orders/[id]` renders "Leave a review": 1–5 star selector (keyboard/radiogroup), comment textarea, client validation, server field/error mapping, duplicate `409 REVIEW_ALREADY_EXISTS` message, and toast on success. If the buyer already reviewed the order, the published review card is shown instead of the form. `/dashboard/user/reviews` (User/Seller) lists the buyer's reviews with pagination, loading skeleton, error retry, empty state, listing image/title link, order number, order detail link, and review stars. |
+| Dashboards, navigation & result-page wiring | Admin order/refund/review APIs are in place; Admin pages remain M7 scope. | Buyer dashboard orders card now links to `/dashboard/user/orders` and shows the live purchase count (with error/loading states), with My orders/My reviews quick actions. Seller dashboard fetches live sales total and links the Sales stat and "Sales and delivery"/"My purchases" cards to real routes. Admin dashboard's "Orders & transactions" card now states the pages (including reviews moderation) are deferred to Milestone 7. Navbar desktop + mobile menus show My Sales/My Purchases for sellers and My Reviews for user/seller; My Orders/Wishlist remain. `/checkout/success` primary action now deep-links to `/dashboard/user/orders/[id]` (validated ObjectId) with All my orders as secondary. |
+
+### Key implementation details
+
+**Client**
+- `src/components/orders/OrderBadges.tsx`: shared status/payment/escrow/refund pill badges with accessible icons; `src/components/orders/OrderTimeline.tsx`: presentation-only derivation from order timestamps/flags/status/adminOverride/refund state; `src/components/orders/OrderCard.tsx`: buyer/seller perspective next-step summary; `src/components/orders/OrdersListView.tsx`: shared paginated/filterable list for purchases and sales with race-guarded fetches; `src/components/orders/OrderActionsPanel.tsx`: inline ship/confirm/refund action panels with `ApiClientError` field mapping; `src/components/orders/OrderDetailView.tsx`: route wrapper + detail layout with ownership-derived buyer/seller views and unauthorized/not-found/error states.
+- `src/components/reviews/ReviewStars.tsx`, `ReviewForm.tsx` (React Hook Form + Zod resolver, `useWatch`), `OrderReviewSection.tsx`, `MyReviewsView.tsx`.
+- Pages: `src/app/dashboard/user/orders/page.tsx` (replaced placeholder), `src/app/dashboard/user/orders/[id]/page.tsx`, `src/app/dashboard/user/reviews/page.tsx`, `src/app/dashboard/seller/sales/page.tsx`, `src/app/dashboard/seller/sales/[id]/page.tsx`, `src/app/dashboard/seller/purchases/page.tsx`.
+- Wiring: `src/app/dashboard/user/page.tsx`, `src/app/dashboard/seller/page.tsx`, `src/app/dashboard/admin/page.tsx`, `src/components/layout/Navbar.tsx`, `src/components/checkout/CheckoutResultViews.tsx`.
+
+### Technical decisions recorded
+
+1. **Refund eligibility follows API spec §6 and the verified Refund API flow (breakpoint resolution):** buyer refund requests are allowed on `confirmed`, `shipped`, or `delivered` orders; Admin approval calls the SSLCommerz Refund API first and only marks order/payment `refunded` after verified gateway success; gateway failure returns `502` with no DB mutation (Admin retry later). This supersedes the inconsistent SRS wording in FR-047 (which limits refund requests to `confirmed`/`shipped`) and FR-048's mention of a `cancelled` order outcome; no `cancelled` order state is produced by this flow. The client mirrors these eligible statuses and pauses delivery confirmations while a refund request is pending.
+2. **Admin M6 UI deferred to M7 (breakpoint 2):** the M6 server admin order/refund/review APIs exist, but Admin `/orders`, `/transactions`, and `/reviews` pages and Admin actions are deferred to M7 per the approved roadmap boundary. No unused admin client services were added; the Admin dashboard card now clearly states the M7 deferral instead of claiming completion in M6.
+3. **Server remains authoritative for transitions, eligibility, and duplicate rules:** the client does not compute escrow release, completion, refund eligibility, or trust scores; it sends only schema-validated action payloads and replaces local order state with the returned DTO. Timeline/status presentation is derived from server DTO fields. Review form duplicate handling relies on server `completed`/ownership/uniqueness enforcement (one review per order, seller trust score recalculated server-side).
+4. **Privacy-preserving rendering:** order views render only safe DTO fields (buyer name for sellers; seller business/name/trust stats for buyers; shipping address only for the owning order parties; safe payment summary with gateway refund reference but no gateway secrets/payloads). Review views show public-safe reviewer/listing enrichment only where provided.
+5. **No new client dependencies / no modal library:** inline confirmation panels follow the existing seller listings confirmation pattern; validation uses existing Zod + React Hook Form; icons use existing lucide-react; toasts use existing sonner.
+6. **Order detail route hardening:** dynamic routes use Suspense wrappers + `useParams` validation; order fetch shows safe 404/403/429/5xx states; `/checkout/success` only deep-links after validating the `orderId` format and the detail page still enforces server-side auth/ownership.
+
+### Documentation discrepancies & observations
+
+- `AGENTS.md` references `docs/10-progress-log.md` and `docs/09-technical-decisions.md`, which do not exist; this `docs/progress-log.md` remains the actual progress/decision record (unchanged from M1 note).
+- **SRS vs API spec refund rules:** SRS FR-047 states refund requests for `confirmed`/`shipped` orders and FR-048 describes a `cancelled` outcome; API spec §6 and FR-049 describe `confirmed`/`shipped`/`delivered` request eligibility with SSLCommerz Refund API approval and `refunded` outcome. Resolved in favor of API spec §6 (see decision 1).
+- **SRS/API spec Admin pages in M6 vs roadmap boundary:** user flows §11 describes Admin `/orders` and `/reviews` pages; per breakpoint 2 these pages are deferred to M7 along with Admin governance. M6 provides the server APIs and buyer/seller UIs only.
+- **API spec §7 payment history/admin transactions:** still deferred to M7 (unchanged from M5).
+- `docs/api_specification.md` sign-up status codes (`201`/`409`) vs Better Auth behavior (`200`/`422`) remains an unchanged M1 observation.
+- **Existing review detection limitation:** `OrderReviewSection` checks the buyer's first 50 `my-reviews` to decide whether to show an existing review. A buyer with more than 50 reviews may not see an older review card and could see the form again; the server still rejects the duplicate with `409 REVIEW_ALREADY_EXISTS`, which the client displays as an inline error. A server-side `orderId` filter (or paginated search) is a possible follow-up; no data integrity issue exists.
+
+### Files changed / added
+
+**Server (`F:\assignment\bechedaw\bechedaw-server`)** — already committed in M6 server commits:
+- `046dda1`: modified `src/config/sslcommerz.ts`, added `src/modules/payments/dto.ts`, modified `src/modules/payments/{repository,types}.ts`, modified `src/types/sslcommerz-lts.d.ts`
+- `7dbfe3f`: added `src/modules/orders/{controller,repository,routes,service,transitions,types,validation}.ts`
+- `299acbb`: modified `src/app.ts`, `src/modules/reviews/{controller,repository,routes,service,types,validation}.ts`, modified `src/modules/users/repository.ts`
+- `2f5def6`: added `tests/m6.test.ts`
+
+**Client (`F:\assignment\bechedaw\bechedaw-client`)**
+- Modified: `src/types/index.ts`, `src/services/reviews.ts`, `src/components/checkout/CheckoutResultViews.tsx`, `src/components/layout/Navbar.tsx`, `src/app/dashboard/user/page.tsx`, `src/app/dashboard/seller/page.tsx`, `src/app/dashboard/admin/page.tsx`, `src/app/dashboard/user/orders/page.tsx`
+- Added: `src/services/orders.ts`, `src/schemas/orders.ts`, `src/schemas/reviews.ts`, `src/components/orders/{OrderBadges,OrderTimeline,OrderCard,OrdersListView,OrderActionsPanel,OrderDetailView}.tsx`, `src/components/reviews/{ReviewStars,ReviewForm,OrderReviewSection,MyReviewsView}.tsx`, `src/app/dashboard/user/orders/[id]/page.tsx`, `src/app/dashboard/user/reviews/page.tsx`, `src/app/dashboard/seller/sales/page.tsx`, `src/app/dashboard/seller/sales/[id]/page.tsx`, `src/app/dashboard/seller/purchases/page.tsx`
+
+### Verification
+
+| Check | Command | Result |
+| :--- | :--- | :--- |
+| Server M6 (already committed) | `npm run typecheck`, `npm run build`, `npm test -- --run` (in `bechedaw-server`) | pass; 10 test files / 83 tests passed |
+| Server M6 service integration | Temporary `_m6-smoke.ts` against throwaway DB (dropped afterwards; gateway monkeypatched for success/failure/throw) | pass; 235 assertions |
+| Client lint | `npm run lint` | pass; 0 errors, 0 warnings |
+| Client typecheck | `npx tsc --noEmit` | pass |
+| Client production build | `npm run build` | pass; 39 static/partial routes compiled, including new `/dashboard/user/orders/[id]`, `/dashboard/user/reviews`, `/dashboard/seller/sales`, `/dashboard/seller/sales/[id]`, `/dashboard/seller/purchases` |
+| Client route reachability | temporary `next start -p 3100` + HTTP GET `/dashboard/user/orders`, `/dashboard/user/orders/000000000000000000000000`, `/dashboard/user/reviews`, `/dashboard/seller/sales`, `/dashboard/seller/sales/000000000000000000000000`, `/dashboard/seller/purchases`, `/dashboard/user`, `/dashboard/seller`, `/dashboard/admin` | all `200`; temporary server stopped afterwards |
+
+**Not yet verified:** interactive browser/UI flows (forms, inline confirmations, responsive mobile layout, toasts), real hosted SSLCommerz Refund API approval/refund end-to-end, Admin order/refund/review pages (deferred to M7), real email delivery, and client automated tests (no test runner configured).
+
+### Commits (granular M6)
+
+- **Server (4 commits already on `main`, total 16):** `046dda1` `feat(payments): add SSLCommerz refund adapter and safe payment summary`; `7dbfe3f` `feat(orders): add lifecycle, dual delivery, refunds and admin override`; `299acbb` `feat(reviews): add verified order reviews, seller trust scores and admin moderation`; `2f5def6` `test(m6): cover order validation, dual delivery, refunds and reviews`.
+- **Client (4 code commits + this docs commit, total 24):** `8912e2f` `feat(orders): add order and review types, services and validation schemas`; `2805215` `feat(orders): add order cards, timeline, actions and review components`; `ff540c2` `feat(orders): add buyer orders, seller sales, reviews pages and success order link`; `a07db5f` `feat(dashboard): wire order and review links, live counts and M7 admin deferral`; plus this docs entry. Running client total: **24 commits** (≥20 requirement met).
+
+### Known limitations / follow-ups
+
+- **Manual browser verification pending:** order flows, forms, inline confirmation panels, review submission, and mobile responsiveness need manual/interactive verification.
+- **Real refund sandbox confirmation pending:** client has no Admin refund UI in M6; server integration coverage uses mocked gateway success/failure/throw responses plus real response parsing. A real SSLCommerz sandbox refund approval should be confirmed manually with Admin tooling in M7.
+- **Admin UI deferred to M7:** `/dashboard/admin/orders`, `/dashboard/admin/transactions`, `/dashboard/admin/reviews`, governance, and analytics dashboards remain M7–M8 scope.
+- **Notifications UI deferred to M7:** M6 server creates persistent notifications for order/refund events, but the notification bell/list UI remains outside M6.
+- **Email:** real Resend contact delivery remains blocked on a working `RESEND_API_KEY`.
+- **Client tests:** no client test runner is installed; coverage is via schema parity with server validation, static checks, and production build.
+- **Review existing-state lookup:** first 50 `my-reviews` check with server `409` fallback as noted above.
+
+---
+
 ## 2026-12-25 — Milestone M5: SSLCommerz Checkout, 15-Minute Lock & Verified Order Creation
 
 **Status:** Implemented and verified with server unit tests, a real-database integration test against a mocked SSLCommerz Validation API, a live API smoke test against a dedicated throwaway database (`bechedaw-m5-smoke`, dropped afterwards), client static checks/production build, and a production server route reachability check.
