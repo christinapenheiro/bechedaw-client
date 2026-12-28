@@ -64,3 +64,46 @@ export async function fetchMyReviews(
       },
   };
 }
+
+export interface AdminReviewsQuery {
+  sellerId?: string;
+  rating?: number;
+  page?: number;
+  limit?: number;
+}
+
+export async function fetchAdminReviews(
+  query: AdminReviewsQuery = {}
+): Promise<ReviewsPage> {
+  const params = new URLSearchParams();
+  if (query.sellerId?.trim()) params.set("sellerId", query.sellerId.trim());
+  if (query.rating !== undefined) params.set("rating", String(query.rating));
+  if (query.page !== undefined) params.set("page", String(query.page));
+  if (query.limit !== undefined) params.set("limit", String(query.limit));
+  const qs = params.toString();
+
+  const response = await apiFetch<Review[], PaginationMeta>(
+    `/api/v1/admin/reviews${qs ? `?${qs}` : ""}`
+  );
+  const items = response.data;
+  return {
+    items,
+    meta:
+      response.meta ?? {
+        page: query.page ?? 1,
+        limit: query.limit ?? 20,
+        total: items.length,
+        totalPages: items.length > 0 ? 1 : 0,
+      },
+  };
+}
+
+export async function deleteAdminReview(
+  id: string
+): Promise<{ deletedId: string }> {
+  const response = await apiFetch<{ deletedId: string }>(
+    `/api/v1/admin/reviews/${encodeURIComponent(id)}`,
+    { method: "DELETE" }
+  );
+  return response.data;
+}

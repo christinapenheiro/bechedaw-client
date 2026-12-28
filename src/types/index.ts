@@ -79,7 +79,7 @@ export interface SellerApplication {
   nidOrDocument: {
     mimeType: string;
     sizeBytes: number;
-  };
+  } | null;
   status: SellerApplicationStatus;
   rejectionReason: string | null;
   reviewedBy: string | null;
@@ -99,6 +99,103 @@ export interface ApplicantSummary {
 
 export interface AdminSellerApplication extends SellerApplication {
   applicant: ApplicantSummary | null;
+}
+
+export interface NotificationsResponse {
+  items: NotificationItem[];
+  unreadCount: number;
+}
+
+export type NotificationType =
+  | "seller_application"
+  | "listing_moderation"
+  | "order_placed"
+  | "payment_success"
+  | "order_shipped"
+  | "delivery_confirmed"
+  | "order_completed"
+  | "refund_update"
+  | "admin_action";
+
+export type NotificationEntityType =
+  | "order"
+  | "listing"
+  | "sellerApplication"
+  | "payment";
+
+export interface NotificationItem {
+  id: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  entityType: NotificationEntityType | null;
+  entityId: string | null;
+  isRead: boolean;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface AdminUser {
+  id: string;
+  name: string;
+  email: string;
+  emailVerified: boolean;
+  image: string | null;
+  phone: string | null;
+  address: string | null;
+  role: Role;
+  sellerStatus: SellerStatus | null;
+  businessName: string | null;
+  businessDescription: string | null;
+  isBanned: boolean;
+  isSuspended: boolean;
+  ratingAverage: number;
+  ratingCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminUserDetail {
+  user: AdminUser;
+  orders: Order[];
+}
+
+export interface AdminSellerAccount {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  image: string | null;
+  businessName: string | null;
+  businessDescription: string | null;
+  sellerStatus: SellerStatus | null;
+  isSuspended: boolean;
+  isBanned: boolean;
+  ratingAverage: number;
+  ratingCount: number;
+  listingsCount: number;
+  salesCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SellerSalesSummary {
+  totalOrders: number;
+  completedOrders: number;
+  activeOrders: number;
+  refundedOrders: number;
+  cancelledOrders: number;
+  paidAmount: number;
+  completedPayoutAmount: number;
+  escrowHeldAmount: number;
+  refundedAmount: number;
+  recentOrders: Order[];
+}
+
+export interface AdminSellerOverview {
+  seller: AdminSellerAccount;
+  listings: AdminListing[];
+  sales: SellerSalesSummary;
 }
 
 export interface MySellerApplications {
@@ -326,6 +423,27 @@ export interface PaymentSummary {
   refundedAt: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface AdminTransactionBuyer {
+  id: string;
+  name: string;
+  email: string;
+}
+
+export interface AdminTransactionSeller {
+  id: string;
+  name: string;
+  email: string;
+  businessName: string | null;
+}
+
+/** Safe platform transaction projection for the Admin ledger. */
+export interface AdminTransaction extends PaymentSummary {
+  orderNumber: string | null;
+  listingTitle: string | null;
+  buyer: AdminTransactionBuyer | null;
+  seller: AdminTransactionSeller | null;
 }
 
 export interface OrderItemSnapshot {
