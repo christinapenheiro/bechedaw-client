@@ -1,22 +1,32 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   BadgeCheck,
   Package,
   PlusCircle,
+  ShieldCheck,
   ShoppingBag,
   Store,
   Truck,
   UserRound,
+  Wallet,
 } from "lucide-react";
 import { RequireAuth, useAuthProfile } from "@/components/auth/RequireAuth";
+import { AnalyticsRangeToggle } from "@/components/dashboard/AnalyticsRangeToggle";
+import { DashboardErrorPanel } from "@/components/dashboard/DashboardErrorPanel";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
-import { fetchSellerListings } from "@/services/listings";
-import { fetchMySales } from "@/services/orders";
-import type { Role } from "@/types";
+import { DashboardRecentOrders } from "@/components/dashboard/DashboardRecentOrders";
+import { KpiCard } from "@/components/dashboard/KpiCard";
+import { ChartCard } from "@/components/charts/ChartCard";
+import { MonthlyRevenueChart } from "@/components/charts/MonthlyRevenueChart";
+import { LoadingPanel } from "@/components/ui/loading-panel";
+import { ApiClientError } from "@/lib/api";
+import { formatBdt } from "@/lib/utils";
+import { fetchSellerAnalytics } from "@/services/analytics";
+import type { AnalyticsMonths, Role, SellerAnalytics } from "@/types";
 
 const SELLER_ROLES: Role[] = ["seller"];
 
@@ -30,81 +40,66 @@ export default function SellerDashboardPage() {
 
 function SellerOverview() {
   const { profile } = useAuthProfile();
-  const [listingTotal, setListingTotal] = useState<number | null>(null);
-  const [pendingTotal, setPendingTotal] = useState<number | null>(null);
-  const [listingError, setListingError] = useState(false);
-  const [salesTotal, setSalesTotal] = useState<number | null>(null);
-  const [salesError, setSalesError] = useState(false);
+  const [months, setMonths] = useState<AnalyticsMonths>(6);
+  const [analytics, setAnalytics] = useState<SellerAnalytics | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<ApiClientError | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
+  const requestIdRef = useRef(0);
 
   useEffect(() => {
+    const requestId = ++requestIdRef.current;
     let cancelled = false;
 
-    async function loadListings(): Promise<void> {
+    async function load(): Promise<void> {
       try {
-        const [all, pending] = await Promise.all([
-          fetchSellerListings({ page: 1, limit: 1 }),
-          fetchSellerListings({
-            approvalStatus: "pending",
-            page: 1,
-            limit: 1,
-          }),
-        ]);
-        if (cancelled) return;
-        setListingTotal(all.meta.total);
-        setPendingTotal(pending.meta.total);
-        setListingError(false);
-      } catch {
-        if (cancelled) return;
-        setListingError(true);
+        const data = await fetchSellerAnalytics(months);
+        if (cancelled || requestId !== requestIdRef.current) return;
+        setAnalytics(data);
+        setError(null);
+      } catch (err) {
+        if (cancelled || requestId !== requestIdRef.current) return;
+        setError(
+          err instanceof ApiClientError
+            ? err
+            : new ApiClientError(
+                500,
+                "UNKNOWN",
+                "Could not load your seller analytics right now."
+              )
+        );
+      } finally {
+        if (!cancelled && requestId === requestIdRef.current) {
+          setLoading(false);
+        }
       }
     }
 
-    async function loadSales(): Promise<void> {
-      try {
-        const sales = await fetchMySales({ page: 1, limit: 1 });
-        if (cancelled) return;
-        setSalesTotal(sales.meta.total);
-        setSalesError(false);
-      } catch {
-        if (cancelled) return;
-        setSalesError(true);
-      }
-    }
-
-    void loadListings();
-    void loadSales();
+    void load();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [months, reloadToken]);
 
-  const listingsLabel = listingError
-    ? "—"
-    : listingTotal === null
-      ? "…"
-      : `${listingTotal} ${listingTotal === 1 ? "listing" : "listings"}`;
+  function retry(): void {
+    setLoading(true);
+    setError(null);
+    setReloadToken((token) => token + 1);
+  }
 
-  const listingsHint = listingError
-    ? "Could not load listing counts right now."
-    : pendingTotal === null
-      ? "Loading your listing summary…"
-      : pendingTotal > 0
-        ? `${pendingTotal} awaiting admin review`
-        : "No listings are awaiting review.";
+  function handleMonthsChange(next: AnalyticsMonths): void {
+    if (next === months) return;
+    setLoading(true);
+    setError(null);
+    setMonths(next);
+  }
 
-  const salesLabel = salesError
-    ? "—"
-    : salesTotal === null
-      ? "…"
-      : `${salesTotal} ${salesTotal === 1 ? "sale" : "sales"}`;
-
-  const salesHint = salesError
-    ? "Could not load your sales count right now."
-    : salesTotal === null
-      ? "Loading your sales summary…"
-      : salesTotal === 0
-        ? "Paid orders will appear here for shipping."
-        : "Track shipping, confirmations, and escrow.";
+  const listingCounts = analytics?.listingCounts;
+  const totalListings = listingCounts
+    ? listingCounts.active + listingCounts.pending + listingCounts.sold
+    : null;
+  const monthlyRevenue = analytics?.monthlyRevenue ?? [];
+  const hasMonthlyRevenue = monthlyRevenue.some((point) => point.revenue > 0);
 
   return (
     <>
@@ -115,8 +110,8 @@ function SellerOverview() {
             Approved seller
           </span>
         }
-        title={`Seller dashboard — ${profile.businessName ?? profile.name}`}
-        description="Create and manage your listings, and keep track of moderation decisions from one place."
+        title={`Seller dashboard · ${profile.businessName ?? profile.name}`}
+        description="Create and manage your listings, track sales and payouts, and keep up with moderation decisions from one place."
         actions={
           <>
             <Link
@@ -137,42 +132,159 @@ function SellerOverview() {
         }
       />
 
-      <section className="mb-8 grid gap-4 sm:grid-cols-3">
-        <div className="rounded-3xl border border-border bg-card p-5 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted">Status</p>
-          <p className="mt-2 flex items-center gap-2 text-xl font-bold capitalize text-foreground">
-            <Store className="h-5 w-5 text-primary" aria-hidden="true" />
-            {profile.sellerStatus}
-          </p>
-          <p className="mt-1 text-xs text-muted">Your seller account is active.</p>
-        </div>
-        <div className="rounded-3xl border border-border bg-card p-5 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted">Listings</p>
-          <p className="mt-2 flex items-center gap-2 text-xl font-bold text-foreground">
-            <Package className="h-5 w-5 text-primary" aria-hidden="true" />
-            {listingsLabel}
-          </p>
-          <p className="mt-1 text-xs text-muted">{listingsHint}</p>
-        </div>
-        <Link
-          href="/dashboard/seller/sales"
-          className="group rounded-3xl border border-border bg-card p-5 shadow-sm transition-colors hover:border-primary/40 hover:bg-primary/[0.03] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
-        >
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted">Sales</p>
-          <p className="mt-2 flex items-center gap-2 text-xl font-bold text-foreground">
-            <Truck className="h-5 w-5 text-primary" aria-hidden="true" />
-            {salesLabel}
-          </p>
-          <p className="mt-1 text-xs text-muted">{salesHint}</p>
-          <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary">
-            Manage sales
-            <ArrowRight
-              className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
-              aria-hidden="true"
+      {loading && !analytics ? (
+        <LoadingPanel
+          label="Loading your seller analytics…"
+          withSkeleton
+          className="mb-8"
+        />
+      ) : error && !analytics ? (
+        <DashboardErrorPanel message={error.message} onRetry={retry} />
+      ) : (
+        <>
+          {error ? (
+            <div className="mb-6">
+              <DashboardErrorPanel
+                message={error.message}
+                onRetry={retry}
+                compact
+              />
+            </div>
+          ) : null}
+
+          <section
+            aria-label="Seller overview"
+            className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+          >
+            <KpiCard
+              label="Status"
+              value={<span className="capitalize">{profile.sellerStatus}</span>}
+              hint="Your seller account is active."
+              icon={Store}
+              tone="success"
             />
-          </p>
-        </Link>
-      </section>
+            <KpiCard
+              label="Total orders"
+              value={analytics ? analytics.totalOrders : "—"}
+              hint="Orders placed for your listings."
+              icon={ShoppingBag}
+              tone="primary"
+              loading={loading && !analytics}
+            />
+            <KpiCard
+              label="Pending shipments"
+              value={analytics ? analytics.pendingShipments : "—"}
+              hint="Confirmed orders waiting to be shipped."
+              icon={Truck}
+              tone="warning"
+              href="/dashboard/seller/sales"
+              linkLabel="Manage sales"
+              loading={loading && !analytics}
+            />
+            <KpiCard
+              label="Revenue in escrow"
+              value={analytics ? formatBdt(analytics.revenueHeldEscrow) : "—"}
+              hint="Paid payouts held until the order completes."
+              icon={ShieldCheck}
+              tone="warning"
+              loading={loading && !analytics}
+            />
+            <KpiCard
+              label="Revenue released"
+              value={analytics ? formatBdt(analytics.revenueReleased) : "—"}
+              hint="Payouts released after delivery confirmation."
+              icon={Wallet}
+              tone="success"
+              loading={loading && !analytics}
+            />
+            <KpiCard
+              label="Listings"
+              value={
+                totalListings === null
+                  ? "—"
+                  : `${totalListings} ${
+                      totalListings === 1 ? "listing" : "listings"
+                    }`
+              }
+              hint={
+                listingCounts
+                  ? `${listingCounts.active} active · ${listingCounts.pending} pending · ${listingCounts.sold} sold`
+                  : "Active, pending, and sold listings."
+              }
+              icon={Package}
+              tone="info"
+              href="/dashboard/seller/listings"
+              linkLabel="Manage listings"
+              loading={loading && !analytics}
+            />
+          </section>
+
+          <section aria-label="Sales analytics" className="mb-8">
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-foreground">
+                  Sales analytics
+                </h2>
+                <p className="mt-1 text-xs text-muted">
+                  Monthly payout trend for the last {months} months (UTC).
+                </p>
+              </div>
+              <AnalyticsRangeToggle
+                value={months}
+                onChange={handleMonthsChange}
+                disabled={loading}
+              />
+            </div>
+            <ChartCard
+              title="Monthly revenue"
+              description="Seller payout from paid orders, excluding cancelled and refunded orders (BDT)."
+              loading={loading}
+              isEmpty={!loading && !hasMonthlyRevenue}
+              emptyMessage="No paid sales in this period yet. Completed orders will appear here."
+            >
+              <MonthlyRevenueChart
+                data={monthlyRevenue}
+                seriesName="Seller revenue"
+                ariaLabel={`Monthly seller revenue for the last ${months} months`}
+              />
+            </ChartCard>
+          </section>
+
+          <section
+            aria-label="Recent sales"
+            className="mb-8 rounded-3xl border border-border bg-card p-5 shadow-sm"
+          >
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-bold text-foreground">
+                  Recent sales
+                </h2>
+                <p className="mt-0.5 text-xs text-muted">
+                  Your latest orders and their delivery status.
+                </p>
+              </div>
+              <Link
+                href="/dashboard/seller/sales"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              >
+                View all sales
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+            <DashboardRecentOrders
+              orders={analytics?.recentOrders ?? []}
+              perspective="seller"
+              detailBasePath="/dashboard/seller/sales"
+              emptyTitle="No sales yet"
+              emptyMessage="When a buyer pays for one of your listings, the order will appear here for shipping."
+              emptyAction={{
+                href: "/dashboard/seller/listings/create",
+                label: "Create a listing",
+              }}
+            />
+          </section>
+        </>
+      )}
 
       <section>
         <h2 className="text-lg font-bold text-foreground">Manage your shop</h2>
@@ -184,7 +296,9 @@ function SellerOverview() {
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
               <Package className="h-5 w-5" aria-hidden="true" />
             </span>
-            <h3 className="mt-4 text-base font-bold text-foreground">My listings</h3>
+            <h3 className="mt-4 text-base font-bold text-foreground">
+              My listings
+            </h3>
             <p className="mt-1.5 flex-1 text-sm leading-relaxed text-muted">
               Create listings with photos and BDT pricing, track approval
               decisions and rejection reasons, pause or relist items, and remove
@@ -202,7 +316,9 @@ function SellerOverview() {
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
               <Truck className="h-5 w-5" aria-hidden="true" />
             </span>
-            <h3 className="mt-4 text-base font-bold text-foreground">Sales and delivery</h3>
+            <h3 className="mt-4 text-base font-bold text-foreground">
+              Sales and delivery
+            </h3>
             <p className="mt-1.5 flex-1 text-sm leading-relaxed text-muted">
               See incoming orders, mark items as shipped with courier details,
               and confirm delivery from your side to complete orders and release
@@ -215,12 +331,14 @@ function SellerOverview() {
           </Link>
           <Link
             href="/dashboard/seller/purchases"
-            className="group flex flex-col rounded-3xl border border-border bg-card p-6 shadow-sm transition-colors hover:border-primary/40 hover:bg-primary/[0.03] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
+            className="group flex flex-col rounded-3xl border border-border bg-card p-6 shadow-sm transition-colors hover:border-primary/40 hover:bg-primary/[0.03] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20 sm:col-span-2"
           >
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
               <ShoppingBag className="h-5 w-5" aria-hidden="true" />
             </span>
-            <h3 className="mt-4 text-base font-bold text-foreground">My purchases</h3>
+            <h3 className="mt-4 text-base font-bold text-foreground">
+              My purchases
+            </h3>
             <p className="mt-1.5 flex-1 text-sm leading-relaxed text-muted">
               Track items you bought from other sellers, confirm receipt,
               request refunds, and leave reviews once orders complete.
