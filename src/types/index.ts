@@ -488,3 +488,100 @@ export interface Order {
   seller: OrderSellerSummary | null;
   payment: PaymentSummary | null;
 }
+
+/** Conversation message sent to `POST /api/v1/ai/assistant`. */
+export interface AssistantHistoryMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+/**
+ * Safe public listing card returned by the AI assistant. Contains only public
+ * listing fields (never seller, buyer, contact, or document data).
+ */
+export interface AssistantListingCard {
+  id: string;
+  title: string;
+  price: number;
+  currency: string;
+  condition: ListingCondition;
+  location: ListingLocation;
+  image: string | null;
+  categoryId: string;
+  categoryName: string | null;
+}
+
+/** Response of `POST /api/v1/ai/assistant`. */
+export interface AssistantChatResponse {
+  reply: string;
+  recommendedListings: AssistantListingCard[];
+}
+
+export type AnalyticsMonths = 6 | 12;
+
+/** Monthly bucket in `YYYY-MM` UTC format. */
+export interface MonthlyRevenuePoint {
+  month: string;
+  revenue: number;
+}
+
+/** Monthly bucket in `YYYY-MM` UTC format. */
+export interface MonthlyCountPoint {
+  month: string;
+  count: number;
+}
+
+/** Monthly seller application decisions in `YYYY-MM` UTC format. */
+export interface ApprovalTrendPoint {
+  month: string;
+  approved: number;
+  rejected: number;
+}
+
+export interface PopularCategoryPoint {
+  categoryId: string;
+  name: string;
+  count: number;
+}
+
+export interface ListingStatusCounts {
+  active: number;
+  pending: number;
+  sold: number;
+}
+
+/** Response of `GET /api/v1/analytics/buyer`. */
+export interface BuyerAnalytics {
+  totalOrders: number;
+  totalSpent: number;
+  wishlistCount: number;
+  recentOrders: Order[];
+  recentReviews: Review[];
+}
+
+/** Response of `GET /api/v1/analytics/seller`. */
+export interface SellerAnalytics {
+  listingCounts: ListingStatusCounts;
+  totalOrders: number;
+  revenueHeldEscrow: number;
+  revenueReleased: number;
+  pendingShipments: number;
+  monthlyRevenue: MonthlyRevenuePoint[];
+  recentOrders: Order[];
+}
+
+/** Response of `GET /api/v1/admin/analytics/overview`. */
+export interface AdminAnalyticsOverview {
+  totalUsers: number;
+  totalSellers: number;
+  listingStatusDist: ListingStatusCounts;
+  totalOrders: number;
+  gmv: number;
+  commissionRevenue: number;
+  monthlyOrders: MonthlyCountPoint[];
+  monthlyListings: MonthlyCountPoint[];
+  monthlyRevenue: MonthlyRevenuePoint[];
+  popularCategories: PopularCategoryPoint[];
+  pendingSellerApps: number;
+  approvalTrends: ApprovalTrendPoint[];
+}

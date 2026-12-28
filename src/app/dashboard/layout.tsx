@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { BechedawAssistant } from "@/components/ai/BechedawAssistant";
 import { Footer } from "@/components/layout/Footer";
 import { Navbar } from "@/components/layout/Navbar";
 
@@ -12,6 +13,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
         </div>
       </main>
       <Footer />
+      <BechedawAssistant />
     </div>
   );
 }
