@@ -81,14 +81,28 @@ export function ApplicationSummary({ application }: ApplicationSummaryProps) {
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-border bg-card-muted/50 px-4 py-3 text-xs text-muted">
-        <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
-          <FileText className="h-4 w-4 text-primary" aria-hidden="true" />
-          {DOCUMENT_LABELS[application.nidOrDocument.mimeType] ?? "Identity document"}
-        </span>
-        <span>{formatFileSize(application.nidOrDocument.sizeBytes)}</span>
-        <span>Stored privately</span>
-      </div>
+      {application.nidOrDocument ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-border bg-card-muted/50 px-4 py-3 text-xs text-muted">
+          <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+            <FileText className="h-4 w-4 text-primary" aria-hidden="true" />
+            {DOCUMENT_LABELS[application.nidOrDocument.mimeType] ?? "Identity document"}
+          </span>
+          <span>{formatFileSize(application.nidOrDocument.sizeBytes)}</span>
+          <span>Stored privately</span>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-border bg-card-muted/50 px-4 py-3 text-xs text-muted">
+          <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+            <FileText className="h-4 w-4 text-primary" aria-hidden="true" />
+            No identity document on file
+          </span>
+          <span>
+            {application.applicationType === "admin_promoted"
+              ? "Promoted by an administrator"
+              : "No document was submitted"}
+          </span>
+        </div>
+      )}
 
       {application.status === "rejected" && application.rejectionReason ? (
         <div className="rounded-2xl border border-red-200 bg-red-50 p-4">

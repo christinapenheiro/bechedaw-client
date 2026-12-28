@@ -11,9 +11,11 @@ import {
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
+  Store,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
+import { SellerDirectory } from "@/components/admin/SellerDirectory";
 import { RequireAuth } from "@/components/auth/RequireAuth";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import { ApplicationStatusBadge } from "@/components/seller/ApplicationSummary";
@@ -38,6 +40,7 @@ const ADMIN_ROLES: Role[] = ["admin"];
 const PAGE_LIMIT = 10;
 
 type StatusFilter = "all" | SellerApplicationStatus;
+type SellerTab = "applications" | "directory";
 
 const FILTERS: { value: StatusFilter; label: string }[] = [
   { value: "pending", label: "Pending" },
@@ -46,15 +49,86 @@ const FILTERS: { value: StatusFilter; label: string }[] = [
   { value: "all", label: "All" },
 ];
 
-export default function AdminSellerApplicationsPage() {
+export default function AdminSellersPage() {
   return (
     <RequireAuth roles={ADMIN_ROLES}>
-      <AdminSellerApplications />
+      <AdminSellers />
     </RequireAuth>
   );
 }
 
-function AdminSellerApplications() {
+function AdminSellers() {
+  const [activeTab, setActiveTab] = useState<SellerTab>("applications");
+
+  return (
+    <>
+      <DashboardHeader
+        badge={
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-stone-900 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-white">
+            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            Administrator
+          </span>
+        }
+        title="Sellers"
+        description="Review seller applications and private NID documents, then manage seller accounts, suspensions, and their listings and sales."
+        actions={
+          <Link
+            href="/dashboard/admin"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-card-muted focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Admin dashboard
+          </Link>
+        }
+      />
+
+      <div
+        role="tablist"
+        aria-label="Seller management sections"
+        className="mb-6 flex flex-wrap gap-2"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "applications"}
+          onClick={() => setActiveTab("applications")}
+          className={cn(
+            "inline-flex h-10 items-center gap-2 rounded-xl border px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25",
+            activeTab === "applications"
+              ? "border-primary bg-primary text-primary-foreground shadow-sm"
+              : "border-border bg-card text-foreground hover:bg-card-muted"
+          )}
+        >
+          <FileText className="h-4 w-4" aria-hidden="true" />
+          Applications
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "directory"}
+          onClick={() => setActiveTab("directory")}
+          className={cn(
+            "inline-flex h-10 items-center gap-2 rounded-xl border px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25",
+            activeTab === "directory"
+              ? "border-primary bg-primary text-primary-foreground shadow-sm"
+              : "border-border bg-card text-foreground hover:bg-card-muted"
+          )}
+        >
+          <Store className="h-4 w-4" aria-hidden="true" />
+          Seller directory
+        </button>
+      </div>
+
+      {activeTab === "directory" ? (
+        <SellerDirectory />
+      ) : (
+        <SellerApplicationsQueue />
+      )}
+    </>
+  );
+}
+
+function SellerApplicationsQueue() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("pending");
   const [page, setPage] = useState(1);
   const [items, setItems] = useState<AdminSellerApplication[]>([]);
@@ -126,6 +200,10 @@ function AdminSellerApplications() {
   }
 
   async function handleViewDocument(application: AdminSellerApplication) {
+    if (!application.nidOrDocument) {
+      toast.error("This application has no identity document to view.");
+      return;
+    }
     setLoadingDocId(application.id);
     try {
       const result = await fetchAdminSellerDocumentUrl(application.id);
@@ -210,26 +288,6 @@ function AdminSellerApplications() {
 
   return (
     <>
-      <DashboardHeader
-        badge={
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-stone-900 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-white">
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            Administrator
-          </span>
-        }
-        title="Seller applications"
-        description="Review seller applications and private NID documents, then approve or reject applicants."
-        actions={
-          <Link
-            href="/dashboard/admin"
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-card-muted focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Admin dashboard
-          </Link>
-        }
-      />
-
       <div className="mb-6 flex flex-wrap items-center gap-2">
         {FILTERS.map((filter) => (
           <button
@@ -259,9 +317,12 @@ function AdminSellerApplications() {
       </div>
 
       {loading && items.length === 0 ? (
-        <LoadingPanel label="Loading seller applications…" withSkeleton />
+        <LoadingPanel label="Loading seller applications..." withSkeleton />
       ) : error ? (
-        <section className="rounded-3xl border border-red-200 bg-red-50 p-6 sm:p-8">
+        <section
+          role="alert"
+          className="rounded-3xl border border-red-200 bg-red-50 p-6 sm:p-8"
+        >
           <h2 className="text-lg font-bold text-red-950">
             We couldn&apos;t load seller applications
           </h2>
@@ -308,11 +369,16 @@ function AdminSellerApplications() {
                         {application.businessName}
                       </h2>
                       <ApplicationStatusBadge status={application.status} />
+                      {application.applicationType === "admin_promoted" ? (
+                        <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary ring-1 ring-primary/20">
+                          Admin promoted
+                        </span>
+                      ) : null}
                     </div>
                     <p className="mt-1 text-sm text-muted">
                       {applicant ? (
                         <>
-                          {applicant.name} · {applicant.email}
+                          {applicant.name} - {applicant.email}
                         </>
                       ) : (
                         "Applicant account unavailable"
@@ -322,7 +388,9 @@ function AdminSellerApplications() {
                     (applicant.isBanned || applicant.isSuspended) ? (
                       <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700 ring-1 ring-red-200">
                         <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
-                        {applicant.isBanned ? "Applicant is banned" : "Applicant is suspended"}
+                        {applicant.isBanned
+                          ? "Applicant is banned"
+                          : "Applicant is suspended"}
                       </p>
                     ) : null}
                   </div>
@@ -342,7 +410,8 @@ function AdminSellerApplications() {
                       Business description
                     </p>
                     <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-foreground">
-                      {application.businessDescription}
+                      {application.businessDescription ||
+                        "No business description was provided."}
                     </p>
                   </div>
 
@@ -350,48 +419,68 @@ function AdminSellerApplications() {
                     <p className="text-xs font-semibold uppercase tracking-wider text-muted">
                       Private NID document
                     </p>
-                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-foreground">
-                      <span className="inline-flex items-center gap-1.5 font-medium">
-                        <FileText className="h-4 w-4 text-primary" aria-hidden="true" />
-                        {application.nidOrDocument.mimeType}
-                      </span>
-                      <span className="text-xs text-muted">
-                        {formatFileSize(application.nidOrDocument.sizeBytes)}
-                      </span>
-                    </div>
-                    <div className="mt-3 flex flex-wrap items-center gap-3">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        loading={loadingDocId === application.id}
-                        onClick={() => void handleViewDocument(application)}
-                      >
-                        <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                        {loadingDocId === application.id
-                          ? "Generating link…"
-                          : "Generate secure link"}
-                      </Button>
-                      {signedUrl ? (
-                        <a
-                          href={signedUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
-                        >
-                          <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                          Open NID document
-                        </a>
-                      ) : null}
-                    </div>
-                    {signedUrl ? (
-                      <p className="mt-2 text-xs text-muted">
-                        This link is short-lived and only works while signed in as
-                        an administrator with access.
-                      </p>
+                    {application.nidOrDocument ? (
+                      <>
+                        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-foreground">
+                          <span className="inline-flex items-center gap-1.5 font-medium">
+                            <FileText
+                              className="h-4 w-4 text-primary"
+                              aria-hidden="true"
+                            />
+                            {application.nidOrDocument.mimeType}
+                          </span>
+                          <span className="text-xs text-muted">
+                            {formatFileSize(application.nidOrDocument.sizeBytes)}
+                          </span>
+                        </div>
+                        <div className="mt-3 flex flex-wrap items-center gap-3">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            loading={loadingDocId === application.id}
+                            onClick={() => void handleViewDocument(application)}
+                          >
+                            <ShieldCheck
+                              className="h-4 w-4"
+                              aria-hidden="true"
+                            />
+                            {loadingDocId === application.id
+                              ? "Generating link..."
+                              : "Generate secure link"}
+                          </Button>
+                          {signedUrl ? (
+                            <a
+                              href={signedUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
+                            >
+                              <ExternalLink
+                                className="h-4 w-4"
+                                aria-hidden="true"
+                              />
+                              Open NID document
+                            </a>
+                          ) : null}
+                        </div>
+                        {signedUrl ? (
+                          <p className="mt-2 text-xs text-muted">
+                            This link is short-lived and only works while signed
+                            in as an administrator with access.
+                          </p>
+                        ) : (
+                          <p className="mt-2 text-xs text-muted">
+                            Generate a short-lived signed link to view the
+                            private document. It is never exposed publicly.
+                          </p>
+                        )}
+                      </>
                     ) : (
-                      <p className="mt-2 text-xs text-muted">
-                        Generate a short-lived signed link to view the private
-                        document. It is never exposed publicly.
+                      <p className="mt-2 rounded-2xl border border-dashed border-border bg-card px-4 py-3 text-sm leading-relaxed text-muted">
+                        No identity document is on file for this application.
+                        {application.applicationType === "admin_promoted"
+                          ? " This seller was promoted directly by an administrator."
+                          : " No NID document was submitted."}
                       </p>
                     )}
                   </div>
@@ -423,8 +512,13 @@ function AdminSellerApplications() {
                             loading={isProcessing}
                             onClick={() => void handleApprove(application)}
                           >
-                            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                            {isProcessing ? "Approving…" : "Confirm approval"}
+                            <CheckCircle2
+                              className="h-4 w-4"
+                              aria-hidden="true"
+                            />
+                            {isProcessing
+                              ? "Approving..."
+                              : "Confirm approval"}
                           </Button>
                           <Button
                             size="sm"
@@ -472,7 +566,9 @@ function AdminSellerApplications() {
                             onClick={() => void handleReject(application)}
                           >
                             <XCircle className="h-4 w-4" aria-hidden="true" />
-                            {isProcessing ? "Rejecting…" : "Confirm rejection"}
+                            {isProcessing
+                              ? "Rejecting..."
+                              : "Confirm rejection"}
                           </Button>
                           <Button
                             size="sm"
@@ -497,7 +593,10 @@ function AdminSellerApplications() {
                             setRejectingId(null);
                           }}
                         >
-                          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                          <CheckCircle2
+                            className="h-4 w-4"
+                            aria-hidden="true"
+                          />
                           Approve
                         </Button>
                         <Button
@@ -527,7 +626,7 @@ function AdminSellerApplications() {
       {meta && meta.totalPages > 1 ? (
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-sm">
           <p className="text-muted">
-            Page {meta.page} of {meta.totalPages} · {meta.total}{" "}
+            Page {meta.page} of {meta.totalPages} - {meta.total}{" "}
             {meta.total === 1 ? "application" : "applications"}
           </p>
           <div className="flex gap-2">
