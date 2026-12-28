@@ -25,6 +25,7 @@ import { clearAccessTokenCache } from "@/lib/api";
 import { cn, getInitials } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/ui/logo";
+import { NotificationBell } from "@/components/layout/NotificationBell";
 import type { Role } from "@/types";
 
 const NAV_LINKS = [
@@ -158,7 +159,9 @@ export function Navbar() {
               aria-label="Checking session"
             />
           ) : user ? (
-            <div className="relative hidden sm:block" ref={menuRef}>
+            <>
+              <NotificationBell role={role} className="hidden sm:block" />
+              <div className="relative hidden sm:block" ref={menuRef}>
               <button
                 type="button"
                 onClick={() => setMenuOpen((open) => !open)}
@@ -273,7 +276,8 @@ export function Navbar() {
                   </div>
                 </div>
               ) : null}
-            </div>
+              </div>
+            </>
           ) : (
             <div className="hidden items-center gap-2 sm:flex">
               <Link
@@ -363,6 +367,11 @@ export function Navbar() {
                       icon={<LayoutDashboard className="h-4 w-4" aria-hidden="true" />}
                       label="Dashboard"
                       onSelect={() => setMobileOpen(false)}
+                    />
+                    <NotificationBell
+                      role={role}
+                      variant="inline"
+                      onNavigate={() => setMobileOpen(false)}
                     />
                     {role === "seller" ? (
                       <>
