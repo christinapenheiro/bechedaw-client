@@ -5,17 +5,16 @@ import type { ReactNode } from "react";
 import {
   ArrowRight,
   ClipboardList,
+  CreditCard,
   LayoutDashboard,
+  MessageSquareQuote,
   ShieldCheck,
   Store,
   Tag,
   Users,
 } from "lucide-react";
 import { RequireAuth } from "@/components/auth/RequireAuth";
-import {
-  ComingSoonCard,
-  DashboardHeader,
-} from "@/components/dashboard/DashboardHeader";
+import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import type { Role } from "@/types";
 
 const ADMIN_ROLES: Role[] = ["admin"];
@@ -31,7 +30,7 @@ export default function AdminDashboardPage() {
           </span>
         }
         title="Admin dashboard"
-        description="Platform oversight for users, sellers, listings, and orders."
+        description="Platform oversight for users, sellers, listings, orders, transactions, and reviews."
         actions={
           <Link
             href="/dashboard/admin/profile"
@@ -42,26 +41,41 @@ export default function AdminDashboardPage() {
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <ComingSoonCard
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <AdminActionCard
+          href="/dashboard/admin/users"
           icon={<Users className="h-5 w-5" aria-hidden="true" />}
           title="User governance"
-          description="Search accounts, review activity, and ban or unban users with a full audit trail."
-          milestone="Milestone 7"
+          description="Search buyer accounts, inspect recent orders, ban or unban users with an audit trail, and promote eligible buyers to sellers."
+          actionLabel="Manage users"
         />
         <AdminActionCard
           href="/dashboard/admin/sellers"
           icon={<Store className="h-5 w-5" aria-hidden="true" />}
-          title="Seller approvals"
-          description="Review seller applications and private NID documents, then approve or reject applicants."
-          actionLabel="Review seller applications"
+          title="Sellers"
+          description="Review seller applications and private NID documents, manage suspended accounts, and inspect each seller's listings and sales."
+          actionLabel="Manage sellers"
         />
         <AdminActionCard
-          href="/dashboard/admin/categories"
-          icon={<Tag className="h-5 w-5" aria-hidden="true" />}
-          title="Categories"
-          description="Create, edit, activate, or delete marketplace categories. Categories with listings are protected."
-          actionLabel="Manage categories"
+          href="/dashboard/admin/orders"
+          icon={<ClipboardList className="h-5 w-5" aria-hidden="true" />}
+          title="Orders"
+          description="Search and filter platform orders, resolve buyer refund requests through the payment gateway, and manually override stalled deliveries."
+          actionLabel="Oversee orders"
+        />
+        <AdminActionCard
+          href="/dashboard/admin/transactions"
+          icon={<CreditCard className="h-5 w-5" aria-hidden="true" />}
+          title="Transactions"
+          description="Browse the platform-wide payment ledger with transaction status, buyer, seller, order, and date-range filters."
+          actionLabel="View ledger"
+        />
+        <AdminActionCard
+          href="/dashboard/admin/reviews"
+          icon={<MessageSquareQuote className="h-5 w-5" aria-hidden="true" />}
+          title="Review moderation"
+          description="Inspect seller reviews by rating or seller account and delete abusive or fraudulent reviews to keep trust scores accurate."
+          actionLabel="Moderate reviews"
         />
         <AdminActionCard
           href="/dashboard/admin/listings"
@@ -70,11 +84,12 @@ export default function AdminDashboardPage() {
           description="Review submitted listings, approve or reject with reasons, feature approved items, and remove content that breaks the rules."
           actionLabel="Moderate listings"
         />
-        <ComingSoonCard
-          icon={<ClipboardList className="h-5 w-5" aria-hidden="true" />}
-          title="Orders & transactions"
-          description="Oversee orders, resolve stalled deliveries with manual overrides, review refund requests, and moderate reviews. The Admin orders, transactions, and reviews pages are deferred to Milestone 7; the supporting APIs are already in place."
-          milestone="Milestone 7"
+        <AdminActionCard
+          href="/dashboard/admin/categories"
+          icon={<Tag className="h-5 w-5" aria-hidden="true" />}
+          title="Categories"
+          description="Create, edit, activate, or delete marketplace categories. Categories with listings are protected."
+          actionLabel="Manage categories"
         />
       </div>
     </RequireAuth>
