@@ -5,6 +5,22 @@
 
 ---
 
+## 2026-12-31 — Server Deployment Fix: Normalize CORS/Auth Origins & Cross-Site Cookies
+
+**Status:** Fixed and verified in `bechedaw-server` with `npx tsc --ignoreConfig --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext --esModuleInterop --skipLibCheck src/server.ts`, `npm run typecheck`, `npm run build`, and `npm test -- --run` (12 files / 117 tests). Built app smoke-tested with `FRONTEND_URL=https://bechedaw-client-lime.vercel.app/` and `BACKEND_URL=https://bechedaw-server-omega-ten.vercel.app/`: listings and preflight requests return `Access-Control-Allow-Origin` without the trailing slash, `Access-Control-Allow-Credentials: true`, and Better Auth sign-in no longer returns `INVALID_ORIGIN`.
+
+**Root cause:** The deployed Vercel `FRONTEND_URL` had a trailing slash. The Express `cors` allowlist compared the browser `Origin` header (`https://bechedaw-client-lime.vercel.app`) against the configured value (`https://bechedaw-client-lime.vercel.app/`) verbatim, so no `Access-Control-Allow-Origin` header was emitted. Better Auth's `trustedOrigins` had the same exact-match mismatch (`403 INVALID_ORIGIN`). Additionally, production client and API are on different `vercel.app` origins, so the default `SameSite=Lax` session cookie would not be sent on cross-site fetch requests.
+
+**Changes (`bechedaw-server`):**
+- `src/config/env.ts`: added `normalizeBaseUrl()` (trim + strip trailing slashes) and applied it to `FRONTEND_URL` and `BACKEND_URL`, fixing CORS, Better Auth `trustedOrigins`/`baseURL`, JWT issuer/audience, and payment redirect URLs together.
+- `src/auth/betterAuth.ts`: session cookie attributes now use `SameSite=None; Secure` when `BACKEND_URL` is HTTPS (production cross-origin deployment) and remain `SameSite=Lax` for local HTTP development.
+- `tests/health.test.ts`: added unit coverage for URL normalization and CORS header behavior.
+- `.env.example`: documented trailing-slash normalization and exact production origins.
+
+**Deployment note:** Ensure Vercel has `FRONTEND_URL=https://bechedaw-client-lime.vercel.app` and `BACKEND_URL=https://bechedaw-server-omega-ten.vercel.app`; trailing slashes are now tolerated.
+
+---
+
 ## 2026-12-31 — Server Deployment Fix: Vercel Express Default Export
 
 **Status:** Fixed and verified in `bechedaw-server` with `npx tsc --ignoreConfig --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext --esModuleInterop --skipLibCheck src/server.ts`, `npm run typecheck`, `npm run build`, and `npm test -- --run` (12 files / 116 tests). Also smoke-tested the built default export through a real HTTP server against the configured database (`/health` and `/api/v1/listings/featured` both returned `200`).
