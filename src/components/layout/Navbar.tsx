@@ -93,9 +93,10 @@ export function Navbar() {
       clearAccessTokenCache();
       setMenuOpen(false);
       setMobileOpen(false);
-      toast.success("You have been signed out.");
-      router.replace("/");
-      router.refresh();
+      // Full navigation clears client session state immediately so a mounted
+      // route guard cannot redirect the login page back to the old role's
+      // dashboard while sign-out is completing.
+      window.location.replace("/");
     } catch {
       toast.error("Could not sign out. Please try again.");
     } finally {

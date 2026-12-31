@@ -8,17 +8,11 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { CircleAlert, LogIn } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { clearAccessTokenCache } from "@/lib/api";
-import { sanitizeRedirect } from "@/lib/utils";
+import { resolvePostAuthRedirect } from "@/lib/auth-redirect";
 import { loginSchema, type LoginValues } from "@/schemas/auth";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-
-function dashboardHomeForRole(role: string | null | undefined): string {
-  if (role === "admin") return "/dashboard/admin";
-  if (role === "seller") return "/dashboard/seller";
-  return "/dashboard/user";
-}
 
 export function LoginForm() {
   const searchParams = useSearchParams();
@@ -34,7 +28,7 @@ export function LoginForm() {
   useEffect(() => {
     if (sessionPending || !session?.user) return;
     window.location.replace(
-      sanitizeRedirect(redirectTo, dashboardHomeForRole(session.user.role))
+      resolvePostAuthRedirect(session.user.role, redirectTo)
     );
   }, [session, sessionPending, redirectTo]);
 
@@ -67,10 +61,7 @@ export function LoginForm() {
       }
 
       clearAccessTokenCache();
-      const target = sanitizeRedirect(
-        redirectTo,
-        dashboardHomeForRole(data?.user?.role)
-      );
+      const target = resolvePostAuthRedirect(data?.user?.role, redirectTo);
       // Hard navigation guarantees the new session cookie is picked up by the
       // destination route guard instead of racing the client session atom.
       window.location.replace(target);

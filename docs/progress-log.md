@@ -5,6 +5,21 @@
 
 ---
 
+## 2026-12-31 — Auth Fix: Role-safe redirects after logout and re-login
+
+**Status:** Fixed and verified with `npm run lint` (0 errors/warnings), `npx tsc --noEmit`, and headless-Chrome flows against the running client dev server. Temporary verification accounts/sessions were removed from MongoDB afterwards.
+
+**Root cause:** Logging out from the admin dashboard used client-side `router.replace("/")` while `RequireAuth` was still mounted. The guard could observe the cleared session first and navigate to `/login?redirect=%2Fdashboard%2Fadmin`. After signing in as a buyer, `sanitizeRedirect` honored that stale `/dashboard/admin` target, so the admin-only guard redirected the buyer to `/unauthorized`.
+
+**Changes:**
+- Added `src/lib/auth-redirect.ts` with `dashboardHomeForRole` and role-aware `resolvePostAuthRedirect`: ignores stale login/register/unauthorized redirects and rejects dashboard/checkout targets belonging to another role, falling back to the signed-in user's own dashboard.
+- Updated `src/components/auth/LoginForm.tsx` and `src/components/auth/RegisterForm.tsx` to use the role-aware resolver and full-page navigation after auth.
+- Updated `src/components/layout/Navbar.tsx` logout to hard-navigate to `/` so client route guards cannot race sign-out.
+
+**Verification:** Admin login → UI logout landed on `/`; buyer login with stale `?redirect=/dashboard/admin` landed on `/dashboard/user`; buyer login with stale `?redirect=/dashboard/seller` landed on `/dashboard/user`; buyer registration with stale `?redirect=/dashboard/admin` landed on `/dashboard/user`.
+
+---
+
 ## 2026-12-31 — Auth Fix: Post-login redirect to dashboard
 
 **Status:** Fixed and verified with `npm run lint` (0 errors/warnings), `npx tsc --noEmit`, and a headless-Chrome login smoke against the running client dev server (`/login?redirect=%2Fdashboard` landed on `/dashboard/user` and rendered the buyer dashboard). Temporary verification accounts/sessions were removed from MongoDB afterwards.

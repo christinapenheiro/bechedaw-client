@@ -2,21 +2,20 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CircleAlert, ShoppingBag, Store, UserPlus } from "lucide-react";
-import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { clearAccessTokenCache } from "@/lib/api";
-import { cn, sanitizeRedirect } from "@/lib/utils";
+import { resolvePostAuthRedirect } from "@/lib/auth-redirect";
+import { cn } from "@/lib/utils";
 import { registerSchema, type RegisterValues } from "@/schemas/auth";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 
 export function RegisterForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const redirectTo = searchParams.get("redirect");
   const initialRole = searchParams.get("role") === "seller" ? "seller" : "user";
@@ -74,13 +73,9 @@ export function RegisterForm() {
 
       clearAccessTokenCache();
       const home = values.role === "seller" ? "/dashboard/seller/status" : "/dashboard/user";
-      toast.success(
-        values.role === "seller"
-          ? "Seller account created. Your application is pending review."
-          : "Account created. Welcome to Bechedaw.com!"
+      window.location.replace(
+        resolvePostAuthRedirect(values.role, redirectTo, home)
       );
-      router.replace(sanitizeRedirect(redirectTo, home));
-      router.refresh();
     } catch {
       setFormError(
         "Unable to create your account right now. Please check your connection and try again."
