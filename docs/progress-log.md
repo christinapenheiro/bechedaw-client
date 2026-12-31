@@ -5,6 +5,21 @@
 
 ---
 
+## 2026-12-31 — Server Deployment Fix: Vercel Express Default Export
+
+**Status:** Fixed and verified in `bechedaw-server` with `npx tsc --ignoreConfig --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext --esModuleInterop --skipLibCheck src/server.ts`, `npm run typecheck`, `npm run build`, and `npm test -- --run` (12 files / 116 tests). Also smoke-tested the built default export through a real HTTP server against the configured database (`/health` and `/api/v1/listings/featured` both returned `200`).
+
+**Root cause:** Vercel detects `src/app.ts` as the Express entry file and requires a default export that is a callable function or server. The module only had the named `createApp(auth)` factory, so the runtime failed with `Invalid export found in module "/var/task/src/app.js"`.
+
+**Changes (`bechedaw-server`):**
+- `src/app.ts`: added `getRuntimeApp()` which lazily connects to MongoDB, ensures indexes, creates Better Auth, and builds the Express app once per server instance (retrying after a failed initialization).
+- Added a default-exported Express app that delegates every request to the lazily initialized runtime app, so importing the module has no eager database/listener side effects and works on Vercel serverless.
+- `tests/health.test.ts`: added assertion that the default export is a callable Express app with `listen`.
+
+**Decision:** Keep `createApp(auth)` and `src/server.ts` unchanged for local/self-hosted use; only add the default-export serverless adapter required by Vercel's Express detection.
+
+---
+
 ## 2026-12-31 — Server Deployment Fix (Follow-up): Remove Reliance on Ambient Declarations
 
 **Status:** Implemented and verified in `bechedaw-server` with `npx tsc --ignoreConfig --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext --esModuleInterop --skipLibCheck src/server.ts`, `npm run typecheck`, `npm run build`, and `npm test -- --run` (12 files / 115 tests).
