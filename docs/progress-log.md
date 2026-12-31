@@ -5,6 +5,25 @@
 
 ---
 
+## 2026-12-31 — AI Assistant Fix: Retired Gemini Model & Configurable Fallback
+
+**Status:** Fixed and verified in `bechedaw-server` with `npx tsc --ignoreConfig --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext --esModuleInterop --skipLibCheck src/server.ts`, `npm run typecheck`, `npm run build`, and `npm test -- --run` (12 files / 118 tests). Live end-to-end check through the built default Express app against the live database and real Gemini API returned `200` with a grounded reply and 1 recommended listing for "Show me laptops under 50000". Also verified the retired-model fallback by forcing `GEMINI_MODEL=gemini-2.5-flash`.
+
+**Root cause:** `gemini-2.5-flash` is retired for new users; the Gemini API returned `404 NOT_FOUND`: `"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite..."`. The assistant provider caught the failure and returned `502 AI_UNAVAILABLE` with the standard fallback message (confirmed against the deployed production endpoint).
+
+**Changes (`bechedaw-server`):**
+- `src/config/env.ts`: added `DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"` and changed the `GEMINI_MODEL` default from `gemini-2.5-flash` to it (trimmed, non-empty).
+- `src/modules/ai/provider.ts`: added `isUnavailableModelError()` and automatic retry with the supported default model when a configured model returns a model-not-found/retired error; no secrets are logged.
+- `tests/m8.test.ts`: added unit coverage for retired-model detection.
+- `.env.example`: updated the documented default `GEMINI_MODEL` to `gemini-3.5-flash-lite`.
+- Updated the local (untracked) `bechedaw-server/.env` model to `gemini-3.5-flash-lite`.
+
+**Decision:** Use Google's recommended replacement model `gemini-3.5-flash-lite` as the default and tolerate a stale `GEMINI_MODEL` deployment variable by falling back only on model-unavailable errors.
+
+**Deployment note:** Set `GEMINI_API_KEY` in Vercel for `bechedaw-server` (backend-only) and redeploy. If `GEMINI_MODEL` is explicitly set on Vercel to `gemini-2.5-flash`, update it to `gemini-3.5-flash-lite` (the fallback also handles it).
+
+---
+
 ## 2026-12-31 — Server Deployment Fix: Normalize CORS/Auth Origins & Cross-Site Cookies
 
 **Status:** Fixed and verified in `bechedaw-server` with `npx tsc --ignoreConfig --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext --esModuleInterop --skipLibCheck src/server.ts`, `npm run typecheck`, `npm run build`, and `npm test -- --run` (12 files / 117 tests). Built app smoke-tested with `FRONTEND_URL=https://bechedaw-client-lime.vercel.app/` and `BACKEND_URL=https://bechedaw-server-omega-ten.vercel.app/`: listings and preflight requests return `Access-Control-Allow-Origin` without the trailing slash, `Access-Control-Allow-Credentials: true`, and Better Auth sign-in no longer returns `INVALID_ORIGIN`.
