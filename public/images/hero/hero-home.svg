@@ -1,0 +1,196 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" width="1600" height="1000" role="img" aria-label="A warm, inviting living room with a sofa, arched window, floor lamp, books and plants">
+  <title>Refresh your home with pre-loved furniture and decor</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b4641"/>
+      <stop offset="0.55" stop-color="#083733"/>
+      <stop offset="1" stop-color="#042624"/>
+    </linearGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5d4130"/>
+      <stop offset="1" stop-color="#231710"/>
+    </linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fde68a"/>
+      <stop offset="0.5" stop-color="#fbbf24"/>
+      <stop offset="1" stop-color="#d97706"/>
+    </linearGradient>
+    <linearGradient id="sofaBack" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e6d6c0"/>
+      <stop offset="1" stop-color="#c4ad92"/>
+    </linearGradient>
+    <linearGradient id="sofaSeat" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d8c4aa"/>
+      <stop offset="1" stop-color="#b29779"/>
+    </linearGradient>
+    <linearGradient id="lampShade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fde68a"/>
+      <stop offset="1" stop-color="#f59e0b"/>
+    </linearGradient>
+    <radialGradient id="lampGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fcd34d" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#fcd34d" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="beam" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0" stop-color="#fde68a" stop-opacity="0.24"/>
+      <stop offset="1" stop-color="#fde68a" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#d3ad7c"/>
+      <stop offset="1" stop-color="#a37c52"/>
+    </linearGradient>
+    <linearGradient id="pot" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f0dfc8"/>
+      <stop offset="1" stop-color="#b7a28a"/>
+    </linearGradient>
+    <clipPath id="windowClip">
+      <path d="M970 620 V300 a165 165 0 0 1 330 0 V620 Z"/>
+    </clipPath>
+    <filter id="softBlur" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="16"/>
+    </filter>
+    <filter id="grain">
+      <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" stitchTiles="stitch"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.05 0"/>
+    </filter>
+  </defs>
+
+  <rect width="1600" height="1000" fill="url(#bg)"/>
+
+  <!-- Ambient wall lighting and bokeh -->
+  <circle cx="880" cy="210" r="72" fill="#5eead4" opacity="0.07"/>
+  <circle cx="1460" cy="420" r="26" fill="#fcd34d" opacity="0.18"/>
+  <circle cx="820" cy="500" r="13" fill="#99f6e4" opacity="0.22"/>
+
+  <!-- Floor -->
+  <rect y="770" width="1600" height="230" fill="url(#floor)"/>
+  <rect y="766" width="1600" height="6" fill="#f2d6a6" opacity="0.24"/>
+  <!-- Baseboard -->
+  <rect y="750" width="1600" height="18" fill="#0b3b37" opacity="0.7"/>
+  <rect y="750" width="1600" height="3" fill="#5eead4" opacity="0.12"/>
+
+  <!-- Rug -->
+  <ellipse cx="1180" cy="875" rx="420" ry="82" fill="#e7d7c1" opacity="0.86"/>
+  <ellipse cx="1180" cy="875" rx="360" ry="62" fill="none" stroke="#0f766e" stroke-width="8" opacity="0.5"/>
+  <ellipse cx="1180" cy="875" rx="300" ry="46" fill="none" stroke="#f59e0b" stroke-width="5" opacity="0.5"/>
+
+  <!-- Arched window -->
+  <g>
+    <path d="M970 620 V300 a165 165 0 0 1 330 0 V620 Z" fill="url(#sky)"/>
+    <g clip-path="url(#windowClip)">
+      <circle cx="1238" cy="246" r="46" fill="#fffbeb" opacity="0.92"/>
+      <ellipse cx="1078" cy="330" rx="92" ry="20" fill="#fffbeb" opacity="0.28"/>
+      <ellipse cx="1202" cy="396" rx="110" ry="24" fill="#fffbeb" opacity="0.22"/>
+      <path d="M970 560 C1040 486 1100 520 1160 486 C1220 452 1260 500 1300 470 L1300 620 H970 Z" fill="#0f766e" opacity="0.72"/>
+      <path d="M970 604 C1040 552 1120 578 1180 548 C1240 518 1270 552 1300 536 L1300 620 H970 Z" fill="#115e59" opacity="0.9"/>
+    </g>
+    <path d="M970 620 V300 a165 165 0 0 1 330 0 V620 Z" fill="none" stroke="#d8b98f" stroke-width="14"/>
+    <path d="M1135 142 V620 M977 404 H1293" fill="none" stroke="#d8b98f" stroke-width="10"/>
+    <rect x="942" y="616" width="386" height="20" rx="8" fill="#e3c79f"/>
+    <rect x="942" y="616" width="386" height="6" rx="3" fill="#ffffff" opacity="0.25"/>
+  </g>
+
+  <!-- Sunlight beam -->
+  <polygon points="980,640 1290,640 1410,1000 880,1000" fill="url(#beam)"/>
+
+  <!-- Framed wall art -->
+  <g transform="rotate(2 1420 340)">
+    <rect x="1344" y="240" width="152" height="196" rx="10" fill="#1c1917"/>
+    <rect x="1356" y="252" width="128" height="172" rx="6" fill="#f5efe4"/>
+    <circle cx="1402" cy="314" r="34" fill="#0f766e"/>
+    <path d="M1430 404 C1430 348 1466 322 1476 388 Z" fill="#f59e0b"/>
+    <path d="M1368 404 C1386 366 1412 356 1420 404" fill="none" stroke="#b45309" stroke-width="8" stroke-linecap="round"/>
+    <rect x="1368" y="282" width="42" height="8" rx="4" fill="#d6d3d1"/>
+  </g>
+
+  <!-- Floor lamp -->
+  <g>
+    <circle cx="912" cy="372" r="150" fill="url(#lampGlow)"/>
+    <ellipse cx="912" cy="836" rx="54" ry="13" fill="#1c1917" opacity="0.65"/>
+    <circle cx="912" cy="832" r="14" fill="#44403c"/>
+    <rect x="907" y="390" width="10" height="444" rx="5" fill="#c9a77c"/>
+    <path d="M858 372 H966 L938 294 H886 Z" fill="url(#lampShade)"/>
+    <path d="M886 294 H938" stroke="#fff7d6" stroke-width="4" stroke-linecap="round" opacity="0.85"/>
+    <path d="M954 372 v26" stroke="#f59e0b" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="954" cy="402" r="5" fill="#fbbf24"/>
+    <ellipse cx="912" cy="374" rx="54" ry="7" fill="#ffffff" opacity="0.35"/>
+  </g>
+
+  <!-- Sofa -->
+  <ellipse cx="1152" cy="842" rx="242" ry="26" fill="#000000" opacity="0.34" filter="url(#softBlur)"/>
+  <g>
+    <!-- Legs -->
+    <rect x="978" y="812" width="16" height="34" rx="5" fill="#5b3c25"/>
+    <rect x="1300" y="812" width="16" height="34" rx="5" fill="#5b3c25"/>
+    <rect x="1150" y="820" width="14" height="26" rx="5" fill="#4a2f1d"/>
+    <!-- Backrest -->
+    <rect x="974" y="552" width="384" height="188" rx="46" fill="url(#sofaBack)"/>
+    <!-- Back cushions -->
+    <rect x="994" y="574" width="168" height="148" rx="32" fill="#dccab2"/>
+    <rect x="1170" y="574" width="168" height="148" rx="32" fill="#d2bda2"/>
+    <path d="M1166 588 V708" stroke="#b09778" stroke-width="4" opacity="0.55"/>
+    <path d="M1000 590 V700" stroke="#ffffff" stroke-width="3" opacity="0.22"/>
+    <!-- Seat -->
+    <rect x="950" y="704" width="432" height="92" rx="28" fill="url(#sofaSeat)"/>
+    <rect x="960" y="708" width="412" height="20" rx="10" fill="#ffffff" opacity="0.16"/>
+    <!-- Armrests -->
+    <rect x="928" y="642" width="62" height="162" rx="28" fill="#cbb69c"/>
+    <rect x="1334" y="642" width="62" height="162" rx="28" fill="#c2ab8f"/>
+    <rect x="940" y="656" width="16" height="118" rx="8" fill="#ffffff" opacity="0.22"/>
+    <!-- Throw pillows -->
+    <g transform="rotate(-8 1052 672)">
+      <rect x="1010" y="628" width="84" height="84" rx="24" fill="#f59e0b"/>
+      <path d="M1030 650 l36 36 M1066 650 l-36 36" stroke="#fef3c7" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
+    </g>
+    <g transform="rotate(7 1226 676)">
+      <rect x="1184" y="634" width="84" height="82" rx="24" fill="#0f766e"/>
+      <rect x="1202" y="654" width="48" height="8" rx="4" fill="#ccfbf1" opacity="0.6"/>
+      <rect x="1202" y="670" width="34" height="8" rx="4" fill="#ccfbf1" opacity="0.4"/>
+    </g>
+    <rect x="1128" y="672" width="58" height="54" rx="18" fill="#efe2cc"/>
+    <rect x="1138" y="682" width="38" height="6" rx="3" fill="#b45309" opacity="0.4"/>
+    <!-- Seat cushion seams -->
+    <path d="M1078 738 H1280" stroke="#a18566" stroke-width="4" opacity="0.5"/>
+  </g>
+
+  <!-- Side table and books -->
+  <g>
+    <ellipse cx="1458" cy="846" rx="70" ry="12" fill="#1c1917" opacity="0.55"/>
+    <rect x="1452" y="690" width="12" height="152" rx="5" fill="#8a6145"/>
+    <ellipse cx="1458" cy="832" rx="48" ry="10" fill="#5b3c25"/>
+    <ellipse cx="1458" cy="690" rx="68" ry="18" fill="#c9a77c"/>
+    <ellipse cx="1458" cy="686" rx="68" ry="18" fill="url(#wood)"/>
+    <!-- Books -->
+    <rect x="1410" y="664" width="88" height="16" rx="5" fill="#0f766e"/>
+    <rect x="1418" y="650" width="74" height="16" rx="5" fill="#f59e0b"/>
+    <rect x="1424" y="640" width="60" height="12" rx="4" fill="#f5efe4"/>
+    <rect x="1414" y="667" width="80" height="4" rx="2" fill="#fef3c7" opacity="0.5"/>
+  </g>
+
+  <!-- Tall plant at right -->
+  <g>
+    <path d="M1554 716 C1550 634 1532 562 1502 512" fill="none" stroke="#2dd4bf" stroke-width="5" stroke-linecap="round" opacity="0.85"/>
+    <path d="M1570 716 C1578 640 1592 586 1620 540" fill="none" stroke="#14b8a6" stroke-width="5" stroke-linecap="round" opacity="0.85"/>
+    <path d="M1564 716 C1568 622 1574 520 1562 448" fill="none" stroke="#0d9488" stroke-width="5" stroke-linecap="round" opacity="0.85"/>
+    <path d="M1502 512 C1472 488 1470 448 1498 432 C1526 452 1526 490 1502 512 Z" fill="#5eead4" opacity="0.75"/>
+    <path d="M1562 452 C1538 424 1544 380 1574 366 C1596 396 1590 432 1562 452 Z" fill="#2dd4bf" opacity="0.72"/>
+    <path d="M1618 542 C1588 526 1578 490 1598 466 C1630 480 1640 518 1618 542 Z" fill="#99f6e4" opacity="0.6"/>
+    <path d="M1532 590 C1500 580 1478 552 1488 524 C1522 532 1542 562 1532 590 Z" fill="#14b8a6" opacity="0.7"/>
+    <path d="M1586 614 C1616 600 1640 606 1648 632 C1626 654 1594 644 1586 614 Z" fill="#0d9488" opacity="0.75"/>
+    <path d="M1552 634 C1524 620 1506 594 1516 568 C1548 580 1564 606 1552 634 Z" fill="#5eead4" opacity="0.5"/>
+    <path d="M1520 712 H1594 L1578 806 Q1576 820 1562 820 H1527 Q1513 820 1511 806 Z" fill="url(#pot)"/>
+    <path d="M1520 712 H1594 L1590 734 H1524 Z" fill="#ffffff" opacity="0.2"/>
+    <path d="M1540 752 H1574" stroke="#0f766e" stroke-width="6" stroke-linecap="round" opacity="0.55"/>
+  </g>
+
+  <!-- Floating dust motes / sparkles -->
+  <g fill="#fde68a" opacity="0.6">
+    <circle cx="1038" cy="486" r="4"/>
+    <circle cx="1094" cy="430" r="3"/>
+    <circle cx="1186" cy="470" r="4"/>
+    <path d="M1288 300 l4 10 l10 4 l-10 4 l-4 10 l-4 -10 l-10 -4 l10 -4 z" opacity="0.8"/>
+    <path d="M820 276 l4 10 l10 4 l-10 4 l-4 10 l-4 -10 l-10 -4 l10 -4 z" opacity="0.7"/>
+  </g>
+
+  <rect width="1600" height="1000" filter="url(#grain)" opacity="0.6"/>
+</svg>

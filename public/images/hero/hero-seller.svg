@@ -1,0 +1,184 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" width="1600" height="1000" role="img" aria-label="A securely packed parcel, wrapped gift and smartphone representing trusted local sellers">
+  <title>Trusted local sellers packing a parcel</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b4a44"/>
+      <stop offset="0.55" stop-color="#073a36"/>
+      <stop offset="1" stop-color="#042725"/>
+    </linearGradient>
+    <radialGradient id="warmGlow" cx="0.72" cy="0.25" r="0.68">
+      <stop offset="0" stop-color="#fbbf24" stop-opacity="0.5"/>
+      <stop offset="0.5" stop-color="#f59e0b" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#f59e0b" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="surface" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5a4030"/>
+      <stop offset="0.35" stop-color="#35251b"/>
+      <stop offset="1" stop-color="#1c120d"/>
+    </linearGradient>
+    <linearGradient id="kraftFront" x1="0" y1="0" x2="0.3" y2="1">
+      <stop offset="0" stop-color="#d9a66a"/>
+      <stop offset="1" stop-color="#ae7b48"/>
+    </linearGradient>
+    <linearGradient id="kraftTop" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f0cb99"/>
+      <stop offset="1" stop-color="#d9aa70"/>
+    </linearGradient>
+    <linearGradient id="kraftSide" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#a87343"/>
+      <stop offset="1" stop-color="#7d502c"/>
+    </linearGradient>
+    <linearGradient id="tape" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#0f766e"/>
+      <stop offset="0.5" stop-color="#14b8a6"/>
+      <stop offset="1" stop-color="#0f766e"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#faf1e1"/>
+      <stop offset="1" stop-color="#d9c7a9"/>
+    </linearGradient>
+    <linearGradient id="phoneScreen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#faf9f6"/>
+      <stop offset="1" stop-color="#efebe4"/>
+    </linearGradient>
+    <filter id="softBlur" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="16"/>
+    </filter>
+    <filter id="grain">
+      <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" stitchTiles="stitch"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.05 0"/>
+    </filter>
+  </defs>
+
+  <rect width="1600" height="1000" fill="url(#bg)"/>
+  <rect width="1600" height="1000" fill="url(#warmGlow)"/>
+
+  <!-- Ambient arch rings -->
+  <circle cx="1240" cy="330" r="330" fill="none" stroke="#5eead4" stroke-opacity="0.1" stroke-width="3"/>
+  <circle cx="1240" cy="330" r="250" fill="#0f766e" opacity="0.12"/>
+  <circle cx="920" cy="190" r="80" fill="#5eead4" opacity="0.07"/>
+  <circle cx="1500" cy="200" r="34" fill="#fcd34d" opacity="0.22"/>
+  <circle cx="850" cy="420" r="12" fill="#99f6e4" opacity="0.24"/>
+
+  <!-- Delivery route -->
+  <path d="M842 376 C980 252 1230 236 1392 342" fill="none" stroke="#fcd34d" stroke-opacity="0.42" stroke-width="3" stroke-dasharray="3 14" stroke-linecap="round"/>
+  <circle cx="842" cy="376" r="9" fill="#14b8a6" opacity="0.75"/>
+  <circle cx="842" cy="376" r="20" fill="none" stroke="#5eead4" stroke-opacity="0.3" stroke-width="2"/>
+
+  <!-- Surface -->
+  <rect y="822" width="1600" height="6" fill="#f2d6a6" opacity="0.24"/>
+  <rect y="826" width="1600" height="174" fill="url(#surface)"/>
+
+  <!-- Shadows -->
+  <ellipse cx="1210" cy="856" rx="230" ry="36" fill="#000000" opacity="0.36" filter="url(#softBlur)"/>
+  <ellipse cx="936" cy="852" rx="120" ry="26" fill="#000000" opacity="0.32" filter="url(#softBlur)"/>
+  <ellipse cx="1444" cy="872" rx="86" ry="20" fill="#000000" opacity="0.3" filter="url(#softBlur)"/>
+
+  <!-- Main parcel box -->
+  <g>
+    <polygon points="1050,600 1130,540 1450,540 1370,600" fill="url(#kraftTop)"/>
+    <polygon points="1370,600 1450,540 1450,790 1370,850" fill="url(#kraftSide)"/>
+    <rect x="1050" y="600" width="320" height="250" rx="4" fill="url(#kraftFront)"/>
+    <polygon points="1050,600 1130,540 1450,540 1370,600" fill="none" stroke="#fff7e8" stroke-opacity="0.28" stroke-width="2"/>
+    <polygon points="1370,600 1450,540 1450,790 1370,850" fill="none" stroke="#2a1a0f" stroke-opacity="0.25" stroke-width="2"/>
+    <path d="M1050 600 H1370" stroke="#fff7e8" stroke-opacity="0.32" stroke-width="3"/>
+    <!-- Tape top and front -->
+    <polygon points="1190,600 1270,540 1322,540 1242,600" fill="url(#tape)" opacity="0.9"/>
+    <rect x="1190" y="600" width="52" height="250" fill="url(#tape)" opacity="0.9"/>
+    <rect x="1212" y="600" width="8" height="250" fill="#ccfbf1" opacity="0.38"/>
+    <polygon points="1212,600 1292,540 1300,540 1220,600" fill="#ccfbf1" opacity="0.32"/>
+    <!-- Shipping label -->
+    <g transform="rotate(-4 1118 700)">
+      <rect x="1070" y="648" width="126" height="118" rx="12" fill="#fdf8ee"/>
+      <circle cx="1106" cy="680" r="17" fill="#0f766e"/>
+      <path d="M1098 680 l6 6 l11 -13" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="1132" y="666" width="48" height="8" rx="4" fill="#1c1917" opacity="0.55"/>
+      <rect x="1132" y="682" width="34" height="7" rx="3.5" fill="#78716c" opacity="0.5"/>
+      <rect x="1084" y="710" width="96" height="7" rx="3.5" fill="#a8a29e" opacity="0.6"/>
+      <rect x="1084" y="726" width="64" height="6" rx="3" fill="#d6d3d1"/>
+      <g fill="#1c1917" opacity="0.55">
+        <rect x="1084" y="744" width="3" height="12"/>
+        <rect x="1091" y="744" width="5" height="12"/>
+        <rect x="1100" y="744" width="2" height="12"/>
+        <rect x="1106" y="744" width="6" height="12"/>
+        <rect x="1116" y="744" width="3" height="12"/>
+        <rect x="1123" y="744" width="4" height="12"/>
+        <rect x="1131" y="744" width="2" height="12"/>
+        <rect x="1137" y="744" width="5" height="12"/>
+        <rect x="1146" y="744" width="3" height="12"/>
+        <rect x="1153" y="744" width="4" height="12"/>
+      </g>
+    </g>
+    <!-- Box corner accent -->
+    <path d="M1360 850 V806" stroke="#2a1a0f" stroke-opacity="0.2" stroke-width="3"/>
+  </g>
+
+  <!-- Smaller wrapped parcel -->
+  <g>
+    <polygon points="850,720 900,680 1050,680 1000,720" fill="url(#paper)"/>
+    <polygon points="1000,720 1050,680 1050,812 1000,852" fill="#bfa988"/>
+    <rect x="850" y="720" width="150" height="132" rx="4" fill="url(#paper)"/>
+    <polygon points="850,720 900,680 1050,680 1000,720" fill="none" stroke="#ffffff" stroke-opacity="0.45" stroke-width="2"/>
+    <!-- Twine -->
+    <rect x="914" y="720" width="14" height="132" fill="#f59e0b"/>
+    <rect x="850" y="776" width="150" height="13" fill="#f59e0b"/>
+    <polygon points="914,720 964,680 978,680 928,720" fill="#fbbf24"/>
+    <polygon points="928,720 978,680 980,680 930,720" fill="#fde68a" opacity="0.5"/>
+    <rect x="1000" y="720" width="14" height="132" fill="#f59e0b" opacity="0.75"/>
+    <rect x="1000" y="776" width="50" height="13" fill="#f59e0b" opacity="0.75"/>
+    <!-- Gift tag -->
+    <g transform="rotate(8 1010 754)">
+      <circle cx="986" cy="740" r="6" fill="#0f766e"/>
+      <path d="M986 740 C1004 740 1010 756 1020 764" fill="none" stroke="#0f766e" stroke-width="3" stroke-linecap="round"/>
+      <rect x="1004" y="726" width="66" height="40" rx="10" fill="#0f766e"/>
+      <rect x="1016" y="738" width="42" height="5" rx="2.5" fill="#ccfbf1" opacity="0.75"/>
+      <rect x="1016" y="749" width="28" height="5" rx="2.5" fill="#ccfbf1" opacity="0.5"/>
+    </g>
+  </g>
+
+  <!-- Trust badge floating -->
+  <g>
+    <circle cx="1318" cy="470" r="62" fill="#fef3c7" opacity="0.14"/>
+    <rect x="1266" y="418" width="104" height="104" rx="30" fill="#fef3c7"/>
+    <rect x="1266" y="418" width="104" height="104" rx="30" fill="none" stroke="#ffffff" stroke-opacity="0.6" stroke-width="2"/>
+    <path d="M1318 446 l30 12 v24 c0 20 -13 34 -30 42 c-17 -8 -30 -22 -30 -42 v-24 z" fill="#0f766e"/>
+    <path d="M1305 478 l9 9 l17 -20" fill="none" stroke="#fef3c7" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Smartphone chat -->
+  <g transform="rotate(6 1436 770)">
+    <rect x="1382" y="658" width="110" height="214" rx="24" fill="#1c1917"/>
+    <rect x="1382" y="658" width="110" height="214" rx="24" fill="none" stroke="#78716c" stroke-opacity="0.5" stroke-width="2"/>
+    <rect x="1390" y="668" width="94" height="192" rx="16" fill="url(#phoneScreen)"/>
+    <rect x="1416" y="674" width="42" height="8" rx="4" fill="#1c1917"/>
+    <!-- Chat header -->
+    <circle cx="1408" cy="704" r="9" fill="#0f766e"/>
+    <rect x="1422" y="698" width="42" height="6" rx="3" fill="#1c1917" opacity="0.55"/>
+    <rect x="1422" y="708" width="26" height="5" rx="2.5" fill="#15803d" opacity="0.7"/>
+    <!-- Bubbles -->
+    <rect x="1400" y="726" width="56" height="22" rx="10" fill="#0f766e"/>
+    <rect x="1408" y="734" width="38" height="5" rx="2.5" fill="#ccfbf1" opacity="0.8"/>
+    <rect x="1420" y="756" width="56" height="24" rx="10" fill="#fcd34d"/>
+    <rect x="1428" y="764" width="38" height="5" rx="2.5" fill="#78350f" opacity="0.55"/>
+    <rect x="1400" y="788" width="48" height="22" rx="10" fill="#0f766e"/>
+    <rect x="1408" y="796" width="30" height="5" rx="2.5" fill="#ccfbf1" opacity="0.8"/>
+    <!-- Input -->
+    <rect x="1400" y="828" width="58" height="16" rx="8" fill="#e7e5e4"/>
+    <circle cx="1469" cy="836" r="9" fill="#0f766e"/>
+    <path d="M1465 836 h8 m-3 -3 l3 3 l-3 3" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Location pin accent -->
+  <g transform="translate(1100 280)">
+    <path d="M32 74 C32 74 64 42 64 18 A32 32 0 1 0 0 18 C0 42 32 74 32 74 Z" fill="#f59e0b"/>
+    <circle cx="32" cy="20" r="11" fill="#fef3c7"/>
+  </g>
+
+  <!-- Sparkles -->
+  <g fill="#fde68a" opacity="0.65">
+    <path d="M980 486 l5 13 l13 5 l-13 5 l-5 13 l-5 -13 l-13 -5 l13 -5 z"/>
+    <path d="M1514 468 l4 10 l10 4 l-10 4 l-4 10 l-4 -10 l-10 -4 l10 -4 z" opacity="0.7"/>
+  </g>
+
+  <rect width="1600" height="1000" filter="url(#grain)" opacity="0.6"/>
+</svg>

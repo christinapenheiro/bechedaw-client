@@ -5,6 +5,25 @@
 
 ---
 
+## 2026-12-31 — Home Page Hero Redesign: Imagery, Motion & Theme
+
+**Status:** Implemented and verified with `npm run lint` (0 errors/warnings), `npx tsc --noEmit`, `npm run build` (44 routes), and headless-Chrome checks against the running client dev server at 1440×900, 768×1024, and 390×844, including manual slide controls and emulated `prefers-reduced-motion: reduce` (auto-advance disabled).
+
+**Changes:**
+- Added `src/components/home/Hero.tsx` client component with three local background scenes, staggered Framer Motion intro, crossfading Ken Burns background motion, autoplay every 7s (skips while tab is hidden), accessible dot controls with captions, and a static first-slide fallback when reduced motion is preferred.
+- Added theme-matched local SVG backgrounds: `public/images/hero/hero-marketplace.svg`, `hero-seller.svg`, `hero-home.svg` (deep teal/amber/stone palette, no external stock assets).
+- Updated `src/app/(public)/page.tsx` to render `<Hero />` and removed the old inline hero markup and snapshot constant.
+- Preserved FR-003 hero content: "Start Selling" (`/register?role=seller`) and "Explore Listings" (`/browse`) CTAs, launch commission note, "See how it works" anchor, and marketplace snapshot card.
+
+**Decisions:**
+- Hero backgrounds are self-contained local SVG illustrations rather than third-party stock or remote images, keeping the build network-independent and license-safe.
+- Reuse existing `framer-motion` dependency for hero motion; CSS reduced-motion rules and `useReducedMotion` disable autoplay and transforms.
+- Dark teal scrim and 75% teal glass snapshot card keep text readable across all three image slides; amber accent highlights primary CTA and active slide indicators within the existing design tokens.
+
+**Verification:** Hero rendered at 1440×900 (681px tall, no horizontal overflow), 768×1024, and 390×844 (no horizontal overflow); slide dots updated caption and background across all 3 slides; reduced-motion emulation kept slide 1 after 8s; production build completed with 44 routes.
+
+---
+
 ## 2026-12-31 — Auth Fix: Role-safe redirects after logout and re-login
 
 **Status:** Fixed and verified with `npm run lint` (0 errors/warnings), `npx tsc --noEmit`, and headless-Chrome flows against the running client dev server. Temporary verification accounts/sessions were removed from MongoDB afterwards.
