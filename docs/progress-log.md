@@ -5,6 +5,21 @@
 
 ---
 
+## 2026-12-31 — Server Deployment Fix (Follow-up): Remove Reliance on Ambient Declarations
+
+**Status:** Implemented and verified in `bechedaw-server` with `npx tsc --ignoreConfig --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext --esModuleInterop --skipLibCheck src/server.ts`, `npm run typecheck`, `npm run build`, and `npm test -- --run` (12 files / 115 tests).
+
+**Context:** The previous triple-slash reference fix still produced the same Vercel `NODE_TYPESCRIPT_ERROR` output (`src/types` declaration files not picked up by the deployment compiler). The code now no longer depends on `.d.ts` files at all.
+
+**Changes (`bechedaw-server`):**
+- Replaced `src/types/express.d.ts` with the runtime module `src/types/express.ts` (global `Express.Request` augmentation) and imported it explicitly from `src/app.ts` (`import "./types/express.js";`) so it is always part of the entry module graph regardless of tsconfig `include` handling.
+- Removed `src/types/sslcommerz-lts.d.ts` and the static `sslcommerz-lts` import. `src/config/sslcommerz.ts` now loads the CommonJS package via `createRequire(import.meta.url)` with explicit local interfaces for the client methods (`init`, `validate`, `initiateRefund`), eliminating `TS7016` independent of declaration discovery.
+- Reverted the earlier `tsconfig.json` d.ts include tweak; normal `src/**/*.ts` include remains.
+
+**Verification:** Deployment-style single-entry compile passed with the `.d.ts` files removed; build emits `dist/types/express.js` and `dist/app.js` imports it; `createRequire` resolves the installed `sslcommerz-lts` package to the `SSLCommerzPayment` constructor.
+
+---
+
 ## 2026-12-31 — Server Deployment Fix: Vercel TypeScript Declarations
 
 **Status:** Fixed and verified in `bechedaw-server` with the deployment-equivalent single-entry compile (`npx tsc --ignoreConfig --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext --esModuleInterop --skipLibCheck src/server.ts`), `npm run typecheck`, `npm run build`, and `npm test -- --run` (12 files / 115 tests).
