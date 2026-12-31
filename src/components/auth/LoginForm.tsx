@@ -1,12 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CircleAlert, LogIn } from "lucide-react";
-import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { clearAccessTokenCache } from "@/lib/api";
 import { sanitizeRedirect } from "@/lib/utils";
@@ -15,16 +14,29 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 
+function dashboardHomeForRole(role: string | null | undefined): string {
+  if (role === "admin") return "/dashboard/admin";
+  if (role === "seller") return "/dashboard/seller";
+  return "/dashboard/user";
+}
+
 export function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const redirectTo = searchParams.get("redirect");
   const errorParam = searchParams.get("error");
+  const { data: session, isPending: sessionPending } = authClient.useSession();
   const [formError, setFormError] = useState<string | null>(
     errorParam === "banned"
       ? "This account has been banned. Please contact support if you believe this is a mistake."
       : null
   );
+
+  useEffect(() => {
+    if (sessionPending || !session?.user) return;
+    window.location.replace(
+      sanitizeRedirect(redirectTo, dashboardHomeForRole(session.user.role))
+    );
+  }, [session, sessionPending, redirectTo]);
 
   const {
     register,
@@ -55,16 +67,13 @@ export function LoginForm() {
       }
 
       clearAccessTokenCache();
-      const role = data?.user?.role;
-      const roleHome =
-        role === "admin"
-          ? "/dashboard/admin"
-          : role === "seller"
-            ? "/dashboard/seller"
-            : "/dashboard/user";
-      toast.success("Welcome back!");
-      router.replace(sanitizeRedirect(redirectTo, roleHome));
-      router.refresh();
+      const target = sanitizeRedirect(
+        redirectTo,
+        dashboardHomeForRole(data?.user?.role)
+      );
+      // Hard navigation guarantees the new session cookie is picked up by the
+      // destination route guard instead of racing the client session atom.
+      window.location.replace(target);
     } catch {
       setFormError("Unable to sign in right now. Please check your connection and try again.");
     }

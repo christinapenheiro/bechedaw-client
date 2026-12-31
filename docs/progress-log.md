@@ -5,6 +5,21 @@
 
 ---
 
+## 2026-12-31 — Auth Fix: Post-login redirect to dashboard
+
+**Status:** Fixed and verified with `npm run lint` (0 errors/warnings), `npx tsc --noEmit`, and a headless-Chrome login smoke against the running client dev server (`/login?redirect=%2Fdashboard` landed on `/dashboard/user` and rendered the buyer dashboard). Temporary verification accounts/sessions were removed from MongoDB afterwards.
+
+**Root cause:** After `authClient.signIn.email` succeeded, `LoginForm` used client-side `router.replace(...)` + `router.refresh()` immediately. The dashboard route guard (`RequireAuth` + `useSession`) could observe the previously cached anonymous session before Better Auth's session atom refetched, bounce back to `/login`, and leave the user on the login page even though the server had created a valid session.
+
+**Change:** `src/components/auth/LoginForm.tsx`
+- Replaced post-login client navigation with a hard `window.location.replace(sanitizeRedirect(redirectTo, dashboardHomeForRole(role)))` so the destination guard starts with the new session cookie.
+- Added a `useSession` effect that redirects already-authenticated visitors away from `/login` to their sanitized role dashboard.
+- Removed the now-unused `useRouter`/`toast` usage from the login form.
+
+**Decision:** Auth transitions use full-page navigation rather than client router navigation to avoid racing Better Auth's session store against route guards; redirect targets still pass through `sanitizeRedirect` (same-origin relative paths only).
+
+---
+
 ## 2026-12-28 — Milestone M8: AI Shopping Assistant & Aggregation Analytics Dashboards
 
 **Status:** Implemented and verified with server typecheck/build/unit tests (`npm run typecheck`, `npm run build`, `npm test -- --run`: 12 test files / 115 tests passed) and client static checks (`npm run lint`, `npx tsc --noEmit`), a production build (44 routes), and temporary production route reachability checks. The M8 server counterpart was implemented, committed, and verified in `bechedaw-server` (`445db90`, `529cc8c`); the client M8 code is committed in `4fbffeb`, `4f8cc85`, `fef5a52`, plus this docs entry.
