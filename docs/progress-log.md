@@ -5,7 +5,15 @@
 
 ---
 
-## 2026-12-31 — AI Assistant Fix: Retired Gemini Model & Configurable Fallback
+## 2026-12-31 — M9 Documentation: Client & Server READMEs with Verified Test Credentials
+
+**Status:** Added complete `README.md` files to both `bechedaw-client` and `bechedaw-server` with project name, purpose, live URLs, key features, test credentials for all three roles, and the npm packages used (runtime and development). Verified live health endpoints (`200`) for the deployed client and server, and created/verified three dedicated demo accounts against the deployed API (`buyer.test@bechedaw.com`, `seller.test@bechedaw.com`, `admin.test@bechedaw.com`); sign-in returned `200` with the expected roles and protected API access returned `200` for each role (`GET /api/v1/users/me`, `GET /api/v1/seller/listings`, `GET /api/v1/admin/users`). The seller account was set to approved and the admin account to `role: "admin"` in the live database; all three accounts are for assignment/demo evaluation only.
+
+**Changes:**
+- `bechedaw-client/README.md`: replaced the default Next.js boilerplate with the Bechedaw client README.
+- `bechedaw-server/README.md`: added the Bechedaw server README.
+
+**Documentation note:** No application code or optional P2 features were added; the deliverable was documentation/credentials only as requested.
 
 **Status:** Fixed and verified in `bechedaw-server` with `npx tsc --ignoreConfig --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext --esModuleInterop --skipLibCheck src/server.ts`, `npm run typecheck`, `npm run build`, and `npm test -- --run` (12 files / 118 tests). Live end-to-end check through the built default Express app against the live database and real Gemini API returned `200` with a grounded reply and 1 recommended listing for "Show me laptops under 50000". Also verified the retired-model fallback by forcing `GEMINI_MODEL=gemini-2.5-flash`.
 
