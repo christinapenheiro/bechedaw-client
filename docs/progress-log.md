@@ -5,6 +5,21 @@
 
 ---
 
+## 2026-12-31 — Server Deployment Fix: Vercel TypeScript Declarations
+
+**Status:** Fixed and verified in `bechedaw-server` with the deployment-equivalent single-entry compile (`npx tsc --ignoreConfig --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext --esModuleInterop --skipLibCheck src/server.ts`), `npm run typecheck`, `npm run build`, and `npm test -- --run` (12 files / 115 tests).
+
+**Root cause:** Vercel's Node TypeScript build compiles from the entry module graph rather than relying on the tsconfig `include` list, so ambient declaration files under `src/types/` were not loaded during deployment. This caused `TS7016` for `sslcommerz-lts` and `TS2339` for Express `Request.auth`/`Request.user` augmentation, even though local `tsc` picked the files up via `include`.
+
+**Changes (`bechedaw-server`):**
+- `src/app.ts`: added `/// <reference path="./types/express.d.ts" />` so the Express request augmentation is part of the entry module graph.
+- `src/config/sslcommerz.ts`: added `/// <reference path="../types/sslcommerz-lts.d.ts" />` so the local SSLCommerz declaration is always included when the payment config compiles.
+- `tsconfig.json`: listed `src/**/*.d.ts` explicitly in `include`.
+
+**Decision:** Keep the existing local declaration files (no new dependency) and make them reachable through explicit triple-slash references so local and deployment compilers agree.
+
+---
+
 ## 2026-12-31 — Home Page Hero Redesign: Imagery, Motion & Theme
 
 **Status:** Implemented and verified with `npm run lint` (0 errors/warnings), `npx tsc --noEmit`, `npm run build` (44 routes), and headless-Chrome checks against the running client dev server at 1440×900, 768×1024, and 390×844, including manual slide controls and emulated `prefers-reduced-motion: reduce` (auto-advance disabled).
